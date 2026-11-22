@@ -8,7 +8,7 @@ Situação: proposta com a base implementada (§7: registro de famílias, ambien
 - **Uma só xApp original.** Onde este documento fala em "xApps originais", leia no singular. Na malha fechada roda uma única xApp original de terceiros, o Traffic Steering do O-RAN SC (`ric-app-ts`, commit `beb44e0`), com a lógica de decisão sem alteração, adaptador E2 e AD e QP emulados. As demais são próprias ou derivadas.
 - **Famílias sem a original.** As famílias com participação da original são as que têm handover (C, D e P). As famílias A e B só têm xApps próprias, e o texto dos artigos precisa dizer isso.
 - **Dados antigos.** As rodadas contadas abaixo usam as xApps de antes das correções da Fase 1 (docs/16 da Fase 1, §10.16):
-  - o xSlice derivado oscilava e parava de propor depois de uma recusa (hoje é a URLLC Slice Guard);
+  - o xSlice derivado oscilava e parava de propor depois de uma recusa (hoje é a qSlice; até 2026-11-22, URLLC Slice Guard);
   - a EnergySaver subia a potência de 4 para 30 dBm ao "reduzir";
   - o Beamformer era inerte.
   
