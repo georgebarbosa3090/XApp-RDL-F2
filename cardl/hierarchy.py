@@ -19,17 +19,20 @@ O roteador grava esse instante no nó do conflito (atributo ``t_route``) e só c
 por ele, porque o ``detected_at`` da Fase 1 é tempo de parede.
 
 Cada decisão deixa um traço (``trace_last()``): nível, C(c, s), conflitos recentes no grafo, motivo do
-roteamento, origem da decisão (MAPPO ou RDL-N1) e, na reserva, o motivo.
+roteamento, família do conflito (``cardl/families.py``), origem da decisão (MAPPO ou RDL-N1) e, na reserva,
+o motivo.
 """
 
 import os
 import time
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from src.conflict_types import ConflictEvent, ResolutionAction
 from src.core.reasoning import Reasoning
 
 from cardl.engine import CARDLReasoning, DecisionRecord, install_reasoning, selected_checkpoint
+from cardl.families import classify
 
 LOW, HIGH = "N1", "N2"
 
@@ -82,12 +85,14 @@ class HierarchicalReasoning(CARDLReasoning):
                                               t_route=now, level=level, complexity=complexity)
             except Exception:
                 pass
-        return level, {"level": level, "complexity": complexity, "kg_recent_conflicts": recent,
+        return level, {"level": level, "family": classify(conflict), "complexity": complexity,
+                       "kg_recent_conflicts": recent,
                        "route_reason": "; ".join(reasons) or "baixa complexidade", "t_route": now}
 
     # ---------------------------------------------------------------- decisão
     def resolve(self, conflict: ConflictEvent) -> ResolutionAction:
         level, info = self.route(conflict)
+        self._route_info = info                 # recorrência no grafo para a observação das famílias
         self.route_counts[level] += 1
         if level == LOW:
             resolution = Reasoning.resolve(self, conflict)
@@ -100,6 +105,11 @@ class HierarchicalReasoning(CARDLReasoning):
                             "fallback_reason": record.reason if record and level == HIGH and record.source != "MAPPO" else "",
                             "confidence": record.confidence if record else None,
                             "mappo_latency_ms": record.latency_ms if record else None}
+        if record is not None and record.policy_sha256:
+            self._last_trace.update(family_policy_sha256=record.policy_sha256, family_action=record.action)
+        if record is not None and record.source.startswith("EXPLORACAO"):
+            self._last_trace.update(family_action=record.action, propensity=record.confidence,
+                                    action_probabilities=record.probabilities, fallback_reason="")
         return resolution
 
     def trace_last(self) -> Dict[str, Any]:
@@ -125,5 +135,14 @@ def attach_hierarchical(app: Any, clock: Optional[Callable[[], float]] = None) -
         min_confidence=float(os.getenv("CARDL_MIN_CONFIDENCE", "0.5")),
         time_budget_ms=float(os.getenv("CARDL_TIME_BUDGET_MS", "20")),
     )
+    # Políticas das famílias B, D, E e M (docs/17 §8): CARDL_FAMILIES_SELECTION ou o arquivo padrão do repositório;
+    # "off" desliga. Sem arquivo, as famílias ficam com a RDL-N1, como antes.
+    families = os.getenv("CARDL_FAMILIES_SELECTION")
+    default = Path(__file__).resolve().parents[1] / "experiments" / "training" / "familias" / "selection.json"
+    if families != "off" and (families or default.exists()):
+        reasoning.load_family_policies(families or str(default))
+    # Rodada de exploração (coleta de dados para as famílias; nunca para avaliação): CARDL_EXPLORE=ε
+    if float(os.getenv("CARDL_EXPLORE", "0") or 0) > 0:
+        reasoning.enable_exploration(float(os.getenv("CARDL_EXPLORE")), int(os.getenv("CARDL_EXPLORE_SEED", "0")))
     install_reasoning(app, reasoning)
     return reasoning

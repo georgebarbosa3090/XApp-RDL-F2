@@ -15,7 +15,12 @@ Reserva para a RDL-N1 quando:
 - o MAPPO escolhe uma proposta que não está entre as candidatas, ou o no-op;
 - a política A1 20002 desliga o MARL.
 
-Cada decisão registra a origem e, na reserva, o motivo (``last_decision``).
+Famílias de conflito (docs/17, ``cardl/families.py``): além do checkpoint da família A (teto de PRB direto),
+outras famílias podem ter política registrada em ``self.families`` (``FamilyRegistry``). Nelas a política decide
+que ações manter. Sem política registrada para a família do conflito, a reserva e o motivo são os de antes.
+Segurar todas as ações volta à RDL-N1, porque a Fase 1 trata uma resolução vazia como rejeição do Safety Guard.
+
+Cada decisão registra a origem, a família e, na reserva, o motivo (``last_decision``).
 """
 
 import hashlib
@@ -29,6 +34,7 @@ import numpy as np
 from src.conflict_types import ConflictEvent, ResolutionAction, ResolutionStrategy, XAppAction
 from src.core.reasoning import Reasoning
 
+from cardl.families import A, HOLD_ACTIONS, FamilyRegistry, classify, involves_test_xapp
 from cardl.marl.env import ACTION_DIM, OBS_DIM, SLOT_FEATURES, SLOTS
 
 
@@ -40,6 +46,9 @@ class DecisionRecord:
     latency_ms: Optional[float] = None
     probabilities: List[float] = field(default_factory=list)
     context: Dict[str, float] = field(default_factory=dict)   # grafo de conhecimento da Fase 1
+    family: Optional[str] = None     # família do conflito (cardl/families.py)
+    policy_sha256: Optional[str] = None   # checkpoint da política da família que decidiu
+    action: Optional[int] = None          # ação escolhida (HOLD_ACTIONS) pela política da família
 
 
 class CARDLReasoning(Reasoning):
@@ -57,8 +66,54 @@ class CARDLReasoning(Reasoning):
         self.last_decision: Optional[DecisionRecord] = None
         # Grafo de conhecimento da Fase 1 (o mesmo da RDLxApp); fornece o contexto de cada decisão
         self.knowledge_graph = None
+        self.families = FamilyRegistry()
+        self.families_info: Dict[str, Any] = {}
+        self._family: Optional[str] = None
+        # KPM bruto da janela da malha fechada (células e UEs) e taxa oferecida por UE (HELLO do ns-3): observação
+        # das políticas das famílias B, D, E e M (``observe_kpm``, chamado pelo orquestrador da Fase 1)
+        self.closed_loop_kpm: Optional[Dict[str, Any]] = None
+        self.closed_loop_offered: Dict[str, float] = {}
+        self._route_info: Dict[str, Any] = {}
         if checkpoint_path:
             self.load_policy(checkpoint_path, expected_sha256)
+
+    def observe_kpm(self, kpm: Dict[str, Any], offered: Optional[Dict[str, float]] = None) -> None:
+        """KPM da janela entregue pelo orquestrador da malha fechada antes da decisão da janela."""
+        self.closed_loop_kpm = kpm
+        if offered:
+            self.closed_loop_offered = dict(offered)
+
+    def load_family_policies(self, selection_path: str) -> Dict[str, Any]:
+        """Registra as políticas selecionadas das famílias (``cardl/marl/train_familias.py``), conferindo o sha256
+        de cada checkpoint. Família sem seleção fica com a RDL-N1."""
+        import json
+        from pathlib import Path
+        from cardl.families import FamilyPolicy
+        from cardl.marl.env_familias import make_observe, mask_actions, order_actions
+        from cardl.marl.mappo import MAPPO, Dims
+        sel_path = Path(selection_path)
+        data = json.loads(sel_path.read_text(encoding="utf-8"))
+        dims = Dims.from_dict(data["dims"])
+        root = sel_path.resolve().parents[3]          # <repo>/experiments/training/familias/selection.json
+        info = {"selection": sel_path.name, "selection_sha256": hashlib.sha256(sel_path.read_bytes()).hexdigest(),
+                "families": {}}
+        for fam, entry in (data.get("families") or {}).items():
+            chosen = entry.get("selected")
+            if not chosen:
+                info["families"][fam] = None
+                continue
+            ckpt = Path(chosen["checkpoint"])
+            ckpt = ckpt if ckpt.is_absolute() else root / ckpt
+            digest = hashlib.sha256(ckpt.read_bytes()).hexdigest()
+            if digest != chosen["sha256"]:
+                raise ValueError(f"família {fam}: sha256 do checkpoint {digest} difere do selecionado {chosen['sha256']}")
+            model = MAPPO.load(str(ckpt), expected=dims)
+            model.probabilities(np.zeros(dims.obs, dtype=np.float32), np.ones(dims.actions, dtype=np.float32))
+            self.families.register(FamilyPolicy(family=fam, model=model, sha256=digest, observe=make_observe(fam),
+                                                max_candidates=2, order=order_actions, mask=mask_actions))
+            info["families"][fam] = {"seed": chosen["seed"], "sha256": digest}
+        self.families_info = info
+        return info
 
     # ---------------------------------------------------------------- modelo
     def load_policy(self, path: str, expected_sha256: Optional[str]) -> None:
@@ -77,6 +132,7 @@ class CARDLReasoning(Reasoning):
         self.marl_enabled = bool(policy.get("marl_enabled", True))
         if "min_confidence" in policy:
             self.min_confidence = float(policy["min_confidence"])
+        self.families.apply_model_policy(policy)
 
     # ---------------------------------------------------------------- decisão
     def _context(self, conflict: ConflictEvent) -> Dict[str, float]:
@@ -89,12 +145,59 @@ class CARDLReasoning(Reasoning):
             return {}
 
     def resolve(self, conflict: ConflictEvent) -> ResolutionAction:
+        self._family = classify(conflict)
         resolution = self._resolve(conflict)
         if self.last_decision is not None:
             self.last_decision.context = self._context(conflict)
+            self.last_decision.family = self._family
         return resolution
 
+    # ---------------------------------------------------------------- exploração (coleta de dados)
+    def enable_exploration(self, epsilon: float, seed: int = 0) -> None:
+        """Rodada de exploração (docs/17 §8): nas famílias B, C, D, E e M com duas candidatas, com probabilidade
+        ``epsilon`` a decisão é uma ação admissível sorteada (manter as duas, segurar a primeira ou a segunda; no
+        direto, uma das duas); senão, a da RDL-N1. A probabilidade da ação tomada vai ao registro (``propensity``),
+        para o treino corrigir o viés da coleta. Só para coleta de dados, nunca para avaliação."""
+        self.explore_epsilon = float(epsilon)
+        self.explore_rng = np.random.default_rng(seed)
+
+    def _resolve_by_exploration(self, conflict: ConflictEvent):
+        from cardl.families import B, C, D, E, M
+        from cardl.marl.env_familias import action_mask, order_actions
+        if self._family not in (B, C, D, E, M) or len(conflict.involved_xapps) != 2:
+            return None, None
+        candidates = order_actions(list(conflict.involved_xapps))
+        direct = len({a.parameter for a in candidates}) == 1 and len({a.node_id for a in candidates}) == 1
+        mask = action_mask(direct)
+        n1 = super().resolve(conflict)
+        kept_ids = {a.action_id for a in n1.winning_actions}
+        n1_choice = next((a for a, k in HOLD_ACTIONS.items()
+                          if {candidates[i].action_id for i in k} == kept_ids and mask[a] > 0), None)
+        admissible = [a for a in range(len(mask)) if mask[a] > 0]
+        eps = self.explore_epsilon
+        if n1_choice is None:                     # RDL-N1 fora das ações admissíveis: sorteio uniforme
+            probs = {a: 1.0 / len(admissible) for a in admissible}
+        else:
+            probs = {a: eps / len(admissible) + (1 - eps) * (a == n1_choice) for a in admissible}
+        choice = int(self.explore_rng.choice(admissible, p=[probs[a] for a in admissible]))
+        record = DecisionRecord("EXPLORACAO", reason=f"exploração ε={eps:g}", confidence=probs[choice],
+                                probabilities=[float(probs.get(a, 0.0)) for a in range(len(mask))], family=self._family)
+        record.action = choice
+        if choice == n1_choice:
+            record.source = "EXPLORACAO_N1"
+            return n1, record
+        kept = [candidates[i] for i in HOLD_ACTIONS[choice]]
+        return ResolutionAction(conflict_id=conflict.conflict_id, strategy_used=ResolutionStrategy.MARL_AGENT,
+                                winning_actions=kept, modified_value=kept[0].value if len(kept) == 1 else None,
+                                confidence=probs[choice], validation_level=0), record
+
     def _resolve(self, conflict: ConflictEvent) -> ResolutionAction:
+        if getattr(self, "explore_epsilon", 0.0) > 0 and self.marl_enabled and \
+                not involves_test_xapp(a.xapp_id for a in conflict.involved_xapps):
+            resolution, record = self._resolve_by_exploration(conflict)
+            if resolution is not None:
+                self.last_decision = record
+                return resolution
         reason = self._marl_ineligible(conflict)
         if reason is None:
             t0 = time.perf_counter()
@@ -112,6 +215,13 @@ class CARDLReasoning(Reasoning):
         return super().resolve(conflict)
 
     def _marl_ineligible(self, conflict: ConflictEvent) -> Optional[str]:
+        if involves_test_xapp(a.xapp_id for a in conflict.involved_xapps):
+            return "conflito com xApp de teste ou evento do cenário (Rogue, fault_injector): decide a RDL-N1"
+        family_policy = self.families.get(self._family)
+        if family_policy is not None and self.marl_enabled:
+            if len(conflict.involved_xapps) > family_policy.max_candidates:
+                return f"mais de {family_policy.max_candidates} candidatas na família {self._family}"
+            return None
         if self.policy is None:
             return "sem checkpoint"
         if not self.marl_enabled:
@@ -151,7 +261,40 @@ class CARDLReasoning(Reasoning):
                                         float(c.xapp_id.casefold().startswith("energy")))
         return obs
 
+    def _resolve_by_family(self, conflict: ConflictEvent):
+        """Família com política registrada: a política escolhe que candidatas manter (``HOLD_ACTIONS``)."""
+        fp = self.families.get(self._family)
+        candidates = fp.ordered(list(conflict.involved_xapps))
+        obs = fp.observe(self, candidates)
+        mask = np.zeros(fp.model.dims.actions, dtype=np.float32)
+        mask[:len(HOLD_ACTIONS)] = 1.0
+        if fp.mask is not None:
+            mask = mask * fp.mask(self, candidates)
+        probs = fp.model.probabilities(obs, mask)
+        choice = int(np.argmax(probs))
+        confidence = float(probs[choice])
+        record = DecisionRecord("MAPPO", confidence=confidence, probabilities=[float(p) for p in probs],
+                                family=self._family)
+        record.policy_sha256, record.action = fp.sha256, choice
+        kept = [candidates[i] for i in HOLD_ACTIONS.get(choice, ()) if i < len(candidates)]
+        if not kept:
+            record.source, record.reason = "H_RDL", f"família {self._family}: política segurou todas as ações"
+            return None, record
+        if confidence < self.min_confidence:
+            record.source, record.reason = "H_RDL", f"confiança {confidence:.2f} < {self.min_confidence:.2f}"
+            return None, record
+        return ResolutionAction(
+            conflict_id=conflict.conflict_id,
+            strategy_used=ResolutionStrategy.MARL_AGENT,
+            winning_actions=kept,
+            modified_value=kept[0].value if len(kept) == 1 else None,
+            confidence=confidence,
+            validation_level=0,
+        ), record
+
     def _resolve_by_mappo(self, conflict: ConflictEvent):
+        if self._family != A and self.families.get(self._family) is not None:
+            return self._resolve_by_family(conflict)
         candidates = list(conflict.involved_xapps)
         obs = self._observation(candidates)
         mask = np.zeros(ACTION_DIM, dtype=np.float32)
