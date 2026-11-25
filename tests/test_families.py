@@ -25,8 +25,11 @@ from cardl.marl import env_handover_prb as envc
     ("INTER_CELL", ["CELL_STATE", "HANDOVER", "TX_POWER"], D),
     ("INDIRECT", ["HANDOVER", "TX_POWER"], D),
     ("INTER_CELL", ["HANDOVER", "HANDOVER"], P),
-    ("DIRECT", ["TX_POWER", "TX_POWER"], None),
-    ("INDIRECT", ["SCHEDULER_WEIGHT", "PRB_QUOTA"], None),
+    ("DIRECT", ["TX_POWER", "TX_POWER"], "E"),            # desde 2026-11-22 (docs/17 §8)
+    ("INDIRECT", ["SCHEDULER_WEIGHT", "PRB_QUOTA"], B),    # B: recursos da célula, desde 2026-11-22
+    ("INDIRECT", ["A3_OFFSET", "HANDOVER"], "M"),
+    ("DIRECT", ["HANDOVER", "HANDOVER"], None),
+    ("IMPLICIT", ["PRB_QUOTA"], None),
 ])
 def test_classify_params(kind, params, family):
     assert classify_params(kind, params) == family

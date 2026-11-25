@@ -112,3 +112,38 @@ Descrição: a calibração ajusta distribuições e curvas a partir das janelas
 Descrição: as medidas vêm de `extrair_transicoes.py`, `fit_response` e das políticas fixas `REFERENCE_POLICIES` no ambiente da família C; nenhuma política foi treinada. O ambiente é substituto calibrado e não é evidência de RAN.
 
 **Próximos passos:** treinar a família C com o MAPPO com restrição (dimensões da família C) e selecionar pelo critério do docs/15; levar carga, RSRP, SINR e satisfação do UE até o raciocínio da Fase 1; validar o ambiente com a campanha `cl_n12` completa; depois, intervenções com o handover segurado em malha fechada, para ter contrafactual.
+
+## 8. Todas as famílias de alta complexidade no MAPPO e rodada de exploração (2026-11-22)
+
+**Pedido do autor.** Rodar S0–S8 em malha fechada com 30 sementes e os braços N12, B3 e B0, com o MAPPO resolvendo os conflitos de alta complexidade (indiretos, entre células, temporais ou recorrentes, e diretos complexos) e a RDL-N1 os de baixa complexidade, onde o custo é menor. O roteador do docs/16 já separa os dois níveis (C(c, s) ≥ 1,8 ou recorrência no grafo); faltava o MAPPO cobrir os conflitos que de fato sobem.
+
+**Diagnóstico** (20 execuções N12 depois das correções de 2026-11-21 da Fase 1: aquecimento `aq_adqp`, validações e as primeiras do `cl_s9s15`):
+
+| Conflitos que subiram à RDL-N2 | Decididos pelo MAPPO | Motivo da reserva |
+| :-- | :-- | :-- |
+| 274 diretos de `TX_POWER` (EnergySaver × CCO, quase todos no S4) | 0 | parâmetro fora do escopo |
+| 143 entre células `HANDOVER` + `TX_POWER` | 0 | tipo fora do escopo |
+| 120 indiretos (50 de `A3_OFFSET` × `HANDOVER`, MRO × TS; 48 de `HANDOVER` × `TX_POWER`; 19 de `HANDOVER` × `PRB_QUOTA`) | 0 | tipo fora do escopo |
+
+Descrição: contagem dos traços de roteamento (`level`, `fallback_reason`) nos logs das execuções N12; o escopo do MAPPO era só o conflito direto de `PRB_QUOTA` (`cardl/engine.py`).
+
+**Famílias** (`cardl/families.py`): **E** (direto em potência, peso do escalonador, margem A3 ou estado de célula) e **M** (margem A3 × handover) entram; **B** passa a cobrir pares de recursos da célula (teto de PRB, potência, peso do escalonador). Conflitos implícitos têm uma ação só e continuam com a governança da Fase 1.
+
+**Ambiente empírico** (`cardl/marl/env_familias.py`): contextos dos conflitos reais de cada família; ações manter as duas, segurar a primeira, segurar a segunda (no direto, só escolher uma); efeito de cada ação aplicada sozinha na sua célula, do KPM da decisão até 1 s depois, sorteado entre os efeitos medidos nos contextos mais parecidos (carga, UEs, potência, satisfação, tamanho da mudança); handover pela perda de conexão logística da família C. Recompensa: satisfação + economia de energia − atraso − controles aplicados; custo do CMDP: perda de conexão ou queda de satisfação da célula acima de 0,15.
+
+**Treino e seleção** (`cardl/marl/train_familias.py`): validação nas sementes 8001–8010 com contextos de execuções separadas do treino; elegível se o custo não passar do maior entre 0,05 e o da RDL-N1 e a recompensa superar a da RDL-N1. O motor carrega a seleção com o sha256 de cada checkpoint (`load_family_policies`) e observa o KPM da janela (`observe_kpm`); o orquestrador da Fase 1 passa a entregar esse KPM (até aqui o raciocínio da malha fechada não recebia KPM).
+
+**Treino preliminar** (dados de 23 execuções pós-21/11; 10 sementes por família, 800 episódios):
+
+| Família | Contextos | RDL-N1 (recompensa, custo) | Selecionada | Política aprendida |
+| :-- | :-- | :-- | :-- | :-- |
+| E | 274 | −10,09; 0,0 | sim (8,13; 0,0) | sempre manter a EnergySaver (segura o aumento de potência da CCO) |
+| D | 48 | −4,14; 0,044 | sim (6,38; 0,033) | sempre segurar a potência e manter o handover |
+| M | 47 | −0,79; 0,236 | não (−1,19; 0,0) | sempre segurar o handover |
+| B | 3 | — | não treinada (menos de 20 contextos) | — |
+
+Descrição: métricas de validação de `selection.json`; as 10 sementes de cada família deram a mesma política gulosa.
+
+**Leitura.** As políticas viraram regras fixas: os dados só mostram o efeito da escolha que a RDL-N1 sempre faz (no S4, a CCO sempre vence), e a redução de potência tem uma medida só. Rodar a campanha com elas testaria uma regra, não uma decisão por contexto. O treinador passou a marcar política constante (`constant_policy`) e a mirar, no multiplicador de Lagrange, o mesmo limite de custo da seleção.
+
+**Decisão do autor (rodada de exploração).** Antes das 30 sementes: S0–S7 com 5 sementes no braço **N12X** (igual ao N12, mas a RDL-N2 sorteia, nas famílias B, C, D, E e M, uma ação admissível com probabilidade ε = 0,5; senão, a da RDL-N1), com a probabilidade de cada ação no registro (`propensity`). Treino final com esses dados e com o B0/B3 do `cl_s9s15`; depois, S0–S8 × 30 sementes × N12/B3/B0. O N12X só coleta dados e nunca entra em comparação de braços. O S8 roda na bancada NORI (ns-3 + 5G-LENA no pod, E2 real até o Near-RT RIC); o N12 lá exige a RDL-N2 hierárquica na xApp kpm-probe.

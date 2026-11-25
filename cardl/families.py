@@ -4,10 +4,17 @@ Famílias de conflito da RDL-N2 (docs/17) e registro de políticas por família.
 Cada conflito é classificado pelo tipo (Fase 1: DIRECT, INDIRECT, INTER_CELL) e pelos parâmetros das ações:
 
 - ``A``: direto, só teto de PRB (o caso do ambiente calibrado do docs/15);
-- ``B``: indireto, teto de PRB × potência de TX;
+- ``B``: indireto ou entre células, recursos da célula: dois ou mais de teto de PRB, potência de TX e peso do
+  escalonador (até 2026-11-22, só teto de PRB × potência);
 - ``C``: indireto, handover × teto de PRB;
 - ``D``: indireto ou entre células, estado de célula ou potência × handover, ou estado de célula × potência;
+- ``E``: direto em parâmetro que não é teto de PRB (potência, peso do escalonador, margem A3, estado de célula):
+  disputa no mesmo alvo, em geral recorrente (temporal), como EnergySaver × CCO na potência (desde 2026-11-22);
+- ``M``: indireto ou entre células, mobilidade: margem A3 × handover (MRO × Traffic Steering; desde 2026-11-22);
 - ``P``: entre células, só handovers (ping-pong; decidido pela proteção da Fase 1 antes do raciocínio).
+
+Conflitos implícitos (``IMPLICIT``: o KPM contradiz a ação confirmada) têm uma ação só e vão à governança da Fase 1
+(nível 3); não pertencem a nenhuma família.
 
 Conflitos com uma xApp de teste de segurança (Rogue) ou com um evento agendado do cenário (``fault_injector``)
 não pertencem a nenhuma família (comparativo das xApps originais e próprias, seção 4.7; docs/17 §1): ficam com a
@@ -21,13 +28,15 @@ volta à RDL-N1 com o mesmo motivo de antes (o comportamento atual não muda).
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Optional
 
-A, B, C, D, P = "A", "B", "C", "D", "P"
-FAMILIES = (A, B, C, D, P)
+A, B, C, D, E, M, P = "A", "B", "C", "D", "E", "M", "P"
+FAMILIES = (A, B, C, D, E, M, P)
 DESCRIPTION = {
     A: "direto, teto de PRB",
-    B: "indireto, teto de PRB × potência",
+    B: "indireto, recursos da célula (teto de PRB, potência, peso do escalonador)",
     C: "indireto, handover × teto de PRB",
     D: "energia × mobilidade (estado de célula, potência, handover)",
+    E: "direto, potência, peso do escalonador, margem A3 ou estado de célula",
+    M: "mobilidade, margem A3 × handover",
     P: "ping-pong de handover entre células",
 }
 
@@ -36,6 +45,8 @@ KEEP_BOTH, HOLD_FIRST, HOLD_SECOND, HOLD_BOTH = 0, 1, 2, 3
 HOLD_ACTIONS = {KEEP_BOTH: (0, 1), HOLD_FIRST: (1,), HOLD_SECOND: (0,), HOLD_BOTH: ()}
 
 _ENERGY_MOBILITY = {"CELL_STATE", "TX_POWER", "HANDOVER"}
+_CELL_RESOURCES = {"PRB_QUOTA", "TX_POWER", "SCHEDULER_WEIGHT"}
+_DIRECT_E = {"TX_POWER", "SCHEDULER_WEIGHT", "A3_OFFSET", "CELL_STATE"}
 
 # xApp de teste de segurança e evento agendado do cenário: não são xApps legítimas em conflito
 TEST_XAPPS = frozenset({"rogue_xapp", "fault_injector"})
@@ -61,15 +72,19 @@ def classify_params(conflict_type: str, parameters: Iterable[str], xapp_ids: Ite
         return None
     if kind == "DIRECT" and params == {"PRB_QUOTA"}:
         return A
+    if kind == "DIRECT" and len(params) == 1 and params <= _DIRECT_E:
+        return E
     if kind == "INTER_CELL" and params == {"HANDOVER"}:
         return P
-    if kind == "INDIRECT" and params == {"PRB_QUOTA", "TX_POWER"}:
-        return B
     if kind == "INDIRECT" and params == {"HANDOVER", "PRB_QUOTA"}:
         return C
+    if kind in ("INDIRECT", "INTER_CELL") and params == {"A3_OFFSET", "HANDOVER"}:
+        return M
     if kind in ("INDIRECT", "INTER_CELL") and params <= _ENERGY_MOBILITY and (
             "CELL_STATE" in params or params == {"HANDOVER", "TX_POWER"}):
         return D
+    if kind in ("INDIRECT", "INTER_CELL") and len(params) >= 2 and params <= _CELL_RESOURCES:
+        return B
     return None
 
 
@@ -105,7 +120,7 @@ class FamilyRegistry:
         self.enabled: Optional[set] = None
 
     def register(self, policy: FamilyPolicy) -> None:
-        if policy.family not in FAMILIES or policy.family in (A, P):
+        if policy.family not in FAMILIES or policy.family in (A, P):  # B, C, D, E e M aceitam política
             raise ValueError(f"família {policy.family!r} não aceita política por registro (A usa o checkpoint "
                              "selecionado do docs/15; P fica com a proteção da Fase 1)")
         self.policies[policy.family] = policy
