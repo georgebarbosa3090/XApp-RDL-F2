@@ -50,6 +50,35 @@ def test_ad_mark_enters_the_observation_from_proposal_and_from_action():
     assert ef.ad_flags(ef.candidates_from_actions([act])[0]["ad"]) == (1.0, 0.0, 1.0)
 
 
+def test_qp_prediction_enters_the_observation_from_proposal_and_from_action():
+    """Alternativa 2 do relatório "TS, AD e QP" da Fase 1: a previsão do QP que o TS usou vai à observação."""
+    qp = {"fonte": "ue+conformal", "srv_mbps": 2.0, "dst_mbps": 4.0, "dst_low_mbps": 1.0, "oferta_mbps": 5.0}
+    assert ef.qp_flags(qp) == (1.0, 0.4, -0.2, 0.6)
+    assert ef.qp_flags(dict(qp, dst_low_mbps=None)) == (1.0, 0.4, 0.4, 0.0)
+    assert ef.qp_flags(None) == (0.0, 0.0, 0.0, 0.0)
+    ho = dict(_prop(3, "traffic_steering", 0, "HANDOVER", 1, 80, ue=2), qp=qp)
+    a3 = _prop(4, "mro", 0, "A3_OFFSET", 4.0, 60)
+    ctx = ef.build_context(M, False, [ho, a3], CELLS, UES, OFFERED)
+    obs = ef.observation(ctx)
+    i = ef.OBS_FEATURES.index("qp_presente")
+    assert obs.shape == (ef.OBS_DIM,) and ef.OBS_DIM == ef.OBS_DIM_SEM_QP + 4
+    assert np.allclose(obs[i:i + 4], [1.0, 0.4, -0.2, 0.6])
+    act = XAppAction(xapp_id="traffic_steering", node_id="gnb_0", parameter="HANDOVER", value=1.0, priority=80,
+                     context_features={"qp": qp})
+    assert ef.candidates_from_actions([act])[0]["qp"] == qp
+
+
+def test_policy_trained_without_qp_keeps_old_observation():
+    class R:
+        closed_loop_kpm = {"cells": CELLS, "ues": UES}
+        closed_loop_offered = OFFERED
+        _route_info = {}
+    acts = [XAppAction(xapp_id="traffic_steering", node_id="gnb_0", parameter="HANDOVER", value=1.0, priority=80,
+                       ue_id=2), XAppAction(xapp_id="mro", node_id="gnb_0", parameter="A3_OFFSET", value=4.0, priority=60)]
+    assert ef.make_observe(M, ef.OBS_DIM_SEM_QP)(R(), acts).shape == (ef.OBS_DIM_SEM_QP,)
+    assert ef.make_observe(M)(R(), acts).shape == (ef.OBS_DIM,)
+
+
 def _transitions():
     """Uma redução e um aumento de potência aplicados sozinhos, com o KPM 1 s depois."""
     out = []

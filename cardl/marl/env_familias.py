@@ -48,6 +48,10 @@ OBS_FEATURES = (["carga", "ues", "satisfacao", "atraso", "potencia", "dormindo",
                  "carga_destino", "satisfacao_destino", "gap_rsrp", "sinr_ue", "satisfacao_ue"]
                 + [f"c{k}_{n}" for k in (0, 1) for n in list(PARAMS) + ["mudanca", "prioridade", "energia", "ad_marcado", "ad_vazao", "ad_radio"]]
                 + ["recorrencia", "direto"])
+OBS_DIM_SEM_QP = len(OBS_FEATURES)          # políticas treinadas antes da previsão do QP na observação
+# previsão do QP que o TS usou no handover (relatório "TS, AD e QP" da Fase 1, alternativa 2; melhoria sugerida pelo
+# autor): presente, ganho previsto, ganho pelo limite inferior e incerteza, em fração da oferta do UE
+OBS_FEATURES += ["qp_presente", "qp_ganho", "qp_ganho_conservador", "qp_incerteza"]
 OBS_DIM = len(OBS_FEATURES)
 GLOBAL_DIM = OBS_DIM + 2
 ACTION_DIM = len(HOLD_ACTIONS)
@@ -72,6 +76,20 @@ def ad_flags(ad: Optional[Dict[str, Any]]) -> Tuple[float, float, float]:
         return (0.0, 0.0, 0.0)
     deg = str(ad.get("degradation") or "")
     return (1.0, 1.0 if "Throughput" in deg else 0.0, 1.0 if ("RSRP" in deg or "RSRQ" in deg) else 0.0)
+
+
+def qp_flags(qp: Optional[Dict[str, Any]]) -> Tuple[float, float, float, float]:
+    """Previsão do QP no handover do TS (campo ``qp`` da proposta; ``qp_ue.qp_context`` da Fase 1): (presente,
+    ganho previsto, ganho pelo limite inferior, incerteza), com ganho = (destino − origem) / oferta em [−1, 1] e
+    incerteza = (previsto − limite inferior) / oferta em [0, 1]. Sem limite inferior, o conservador repete o previsto
+    e a incerteza fica 0. Sem previsão (propostas de outras xApps, dados anteriores a 2026-11-26 sem anotação), zeros."""
+    if not qp or qp.get("dst_mbps") is None or qp.get("srv_mbps") is None:
+        return (0.0, 0.0, 0.0, 0.0)
+    srv, dst = float(qp["srv_mbps"]), float(qp["dst_mbps"])
+    low = dst if qp.get("dst_low_mbps") is None else float(qp["dst_low_mbps"])
+    ref = float(qp.get("oferta_mbps") or 0.0) or max(srv, dst, 1e-6)
+    clip = lambda v, lo, hi: float(min(hi, max(lo, v)))  # noqa: E731
+    return (1.0, clip((dst - srv) / ref, -1, 1), clip((low - srv) / ref, -1, 1), clip((dst - low) / ref, 0, 1))
 
 
 def is_energy_xapp(xapp_id: str) -> bool:
@@ -121,6 +139,7 @@ class Context:
     load: float = 0.5
     load_dst: float = 0.5
     run_id: str = ""
+    qp: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)   # qp_flags do handover entre as candidatas
 
 
 def build_context(family: str, direct: bool, cands: List[Dict[str, Any]], cells: Sequence[Dict[str, Any]],
@@ -170,7 +189,8 @@ def build_context(family: str, direct: bool, cands: List[Dict[str, Any]], cells:
         kept = tuple(i for i, x in enumerate(ids) if x in set(winners))
         choice = next((a for a, k in HOLD_ACTIONS.items() if k == kept), KEEP_BOTH)
     return Context(family=family, direct=direct, cell=cvec, dst=dvec, ue=(gap, sinr, ue_sat), cands=tuple(slots),
-                   recurrence=int(recurrence), n1_choice=choice, load=load, load_dst=dvec[0], run_id=run_id)
+                   recurrence=int(recurrence), n1_choice=choice, load=load, load_dst=dvec[0], run_id=run_id,
+                   qp=qp_flags(ho.get("qp")) if ho is not None else (0.0, 0.0, 0.0, 0.0))
 
 
 def observation(c: Context) -> np.ndarray:
@@ -180,6 +200,7 @@ def observation(c: Context) -> np.ndarray:
         onehot = [1.0 if p == q else 0.0 for q in PARAMS]
         obs += onehot + [float(np.clip(delta / SCALE.get(p, 1.0), -1, 1)), prio / 100.0, 1.0 if energy else 0.0] + list(ad)
     obs += [min(c.recurrence, 5) / 5.0, 1.0 if c.direct else 0.0]
+    obs += list(c.qp)
     return np.asarray(obs, dtype=np.float32)
 
 
@@ -444,11 +465,15 @@ def candidates_from_actions(actions: list) -> List[Dict[str, Any]]:
     return [{"id": a.action_id, "xapp_id": a.xapp_id, "gnb": gnb_of(a.node_id), "parameter": a.parameter,
              "value": float(a.value), "priority": int(a.priority),
              "ue": -1 if getattr(a, "ue_id", None) is None else int(a.ue_id),
-             "ad": (getattr(a, "context_features", None) or {}).get("ad")} for a in actions]
+             "ad": (getattr(a, "context_features", None) or {}).get("ad"),
+             "qp": (getattr(a, "context_features", None) or {}).get("qp")} for a in actions]
 
 
-def make_observe(family: str):
-    """Observação de um conflito real: KPM da janela entregue ao raciocínio (``observe_kpm``) e candidatas."""
+def make_observe(family: str, obs_dim: int = OBS_DIM):
+    """Observação de um conflito real: KPM da janela entregue ao raciocínio (``observe_kpm``) e candidatas. Com
+    ``obs_dim`` = ``OBS_DIM_SEM_QP`` (política treinada antes da previsão do QP), a observação sai sem ela."""
+    if obs_dim not in (OBS_DIM, OBS_DIM_SEM_QP):
+        raise ValueError(f"dimensão da observação {obs_dim}: esperado {OBS_DIM} ou {OBS_DIM_SEM_QP}")
     def observe(reasoning, candidates: list) -> np.ndarray:
         kpm = getattr(reasoning, "closed_loop_kpm", None)
         if not kpm:
@@ -460,7 +485,7 @@ def make_observe(family: str):
                             kpm.get("ues") or [], offered, recurrence=int(info.get("kg_recent_conflicts", 0)))
         if ctx is None:
             raise RuntimeError("contexto incompleto (célula ausente no KPM)")
-        return observation(ctx)
+        return observation(ctx)[:obs_dim]
     return observe
 
 

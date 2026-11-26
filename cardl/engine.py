@@ -109,7 +109,8 @@ class CARDLReasoning(Reasoning):
                 raise ValueError(f"família {fam}: sha256 do checkpoint {digest} difere do selecionado {chosen['sha256']}")
             model = MAPPO.load(str(ckpt), expected=dims)
             model.probabilities(np.zeros(dims.obs, dtype=np.float32), np.ones(dims.actions, dtype=np.float32))
-            self.families.register(FamilyPolicy(family=fam, model=model, sha256=digest, observe=make_observe(fam),
+            self.families.register(FamilyPolicy(family=fam, model=model, sha256=digest,
+                                                observe=make_observe(fam, dims.obs),
                                                 max_candidates=2, order=order_actions, mask=mask_actions))
             info["families"][fam] = {"seed": chosen["seed"], "sha256": digest}
         self.families_info = info

@@ -10,6 +10,9 @@ Lê ``raw/closed_loop_log.jsonl`` e ``execution_manifest.json`` de cada execuç�
 - ``handovers.jsonl``: um evento por handover aplicado com UE: diferença de RSRP destino − origem, carga do
   destino, satisfação do UE antes (1 s) e depois (1 s), perda de conexão em até 3 s; entrada de
   ``cardl.marl.env_handover_prb.fit_response``;
+- ``--anotacoes-qp``: previsão do QP por UE recalculada para os handovers do TS de execuções gravadas antes do
+  campo ``qp`` nas propostas (``qp_ue.py anotar`` da Fase 1; relatório "TS, AD e QP", alternativa 2); entra só nas
+  propostas sem ``qp``;
 - ``manifesto.json``: execuções lidas (commit, estado da árvore, status, sha256 do log), contagens e sha256 das
   saídas.
 
@@ -111,7 +114,15 @@ def handover_events(run_id: str, header: Dict, windows: Dict[float, Dict]) -> It
                    "sat_before": mean_sat(ue, t - 1.0, t), "sat_after": mean_sat(ue, t + 0.2, t + 1.2), "lost": lost}
 
 
-def transitions(run_id: str, manifest: Dict, header: Dict, windows: Dict[float, Dict]) -> Iterable[Dict[str, Any]]:
+def _with_qp(proposals: List[Dict[str, Any]], run_id: str, qp_notes: Dict) -> List[Dict[str, Any]]:
+    if not qp_notes:
+        return proposals
+    return [dict(p, qp=qp_notes[(run_id, p.get("id"))]) if not p.get("qp") and (run_id, p.get("id")) in qp_notes
+            else p for p in proposals]
+
+
+def transitions(run_id: str, manifest: Dict, header: Dict, windows: Dict[float, Dict],
+                qp_notes: Optional[Dict] = None) -> Iterable[Dict[str, Any]]:
     for t in sorted(windows):
         w = windows[t]
         if not w.get("proposals"):
@@ -121,7 +132,8 @@ def transitions(run_id: str, manifest: Dict, header: Dict, windows: Dict[float, 
                "seed": header.get("seed"), "repo_git_sha": manifest.get("repo_git_sha"), "t": t,
                "ue_offered_mbps": (header.get("hello") or {}).get("ue_offered_mbps"),
                "cells": w["kpm"].get("cells"), "ues": _ues(w), "a1": w.get("a1"),
-               "proposals": w.get("proposals"), "selected": (w.get("decision") or {}).get("selected"),
+               "proposals": _with_qp(w.get("proposals"), run_id, qp_notes or {}),
+               "selected": (w.get("decision") or {}).get("selected"),
                "rule": (w.get("decision") or {}).get("rule"), "resolutions": _resolutions(w),
                "actions": [a.get("id") for a in w.get("actions") or []],
                "next": {"t": nxt["t"], "cells": nxt["kpm"].get("cells"), "ues": _ues(nxt)} if nxt else None,
@@ -132,7 +144,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("saida", type=Path)
     ap.add_argument("execucoes", nargs="+")
+    ap.add_argument("--anotacoes-qp", type=Path, default=None,
+                    help="jsonl de qp_ue.py anotar (Fase 1): previsão do QP nos handovers do TS de execuções antigas")
     args = ap.parse_args(argv)
+    qp_notes: Dict = {}
+    if args.anotacoes_qp is not None:
+        for line in open(args.anotacoes_qp, encoding="utf-8"):
+            j = json.loads(line)
+            qp_notes[(j["run_id"], j["id"])] = j["qp"]
     runs = sorted({Path(p) for pat in args.execucoes for p in (glob.glob(pat) or [pat])})
     args.saida.mkdir(parents=True, exist_ok=True)
     tr_path, ho_path = args.saida / "transicoes.jsonl", args.saida / "handovers.jsonl"
@@ -147,7 +166,7 @@ def main(argv=None) -> int:
             if manifest.get("run_status") != "SUCCESS":
                 puladas.append({"run_id": run.name, "motivo": f"run_status {manifest.get('run_status')}"})
                 continue
-            for rec in transitions(run.name, manifest, header, windows):
+            for rec in transitions(run.name, manifest, header, windows, qp_notes):
                 ftr.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 n_tr += 1
                 for r in rec["resolutions"]:
@@ -159,6 +178,9 @@ def main(argv=None) -> int:
                           "seed": header.get("seed"), "repo_git_sha": manifest.get("repo_git_sha"),
                           "repo_dirty": manifest.get("repo_dirty"), "log_sha256": sha256_file(log)})
     out = {"execucoes": lidas, "puladas": puladas, "transicoes": n_tr, "handovers": n_ho,
+           "anotacoes_qp": None if args.anotacoes_qp is None else {"arquivo": args.anotacoes_qp.name,
+                                                                   "sha256": sha256_file(args.anotacoes_qp),
+                                                                   "n": len(qp_notes)},
            "resolucoes_por_familia": familias,
            "saidas": {p.name: sha256_file(p) for p in (tr_path, ho_path)}}
     (args.saida / "manifesto.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
