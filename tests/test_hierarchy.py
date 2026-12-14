@@ -7,7 +7,9 @@ import pytest
 from src.conflict_types import ConflictEvent, ConflictSeverity, ConflictType, ResolutionStrategy, XAppAction
 from src.core.knowledge_graph import KnowledgeGraph
 from src.core.reasoning import Reasoning
-from src.infrastructure.memory_module import MemoryModule
+from src.infrastructure.sdl_repository import SdlRepository
+
+from tests.sdl_real import novo_sdl, registrar
 
 from cardl.hierarchy import HIGH, LOW, HierarchicalReasoning, attach_hierarchical
 
@@ -32,7 +34,7 @@ def _indirect():
 
 
 def _engine(clock=None, kg=None, **kw):
-    engine = HierarchicalReasoning(MemoryModule(), clock=clock or Clock(), **kw)
+    engine = HierarchicalReasoning(novo_sdl(), clock=clock or Clock(), **kw)
     engine.knowledge_graph = kg
     return engine
 
@@ -43,7 +45,7 @@ def _winners(resolution):
 
 def test_low_complexity_goes_to_n1_with_phase1_result():
     conflict = _prb()
-    expected = Reasoning(MemoryModule()).resolve(conflict)
+    expected = Reasoning(novo_sdl()).resolve(conflict)
     engine = _engine()
     got = engine.resolve(conflict)
     trace = engine.trace_last()
@@ -54,7 +56,7 @@ def test_low_complexity_goes_to_n1_with_phase1_result():
 
 def test_high_complexity_goes_to_n2_and_falls_back_with_reason():
     conflict = _indirect()                      # C = 1,8 + 0,4 (dois parâmetros) = 2,2
-    expected = Reasoning(MemoryModule()).resolve(conflict)
+    expected = Reasoning(novo_sdl()).resolve(conflict)
     engine = _engine()
     got = engine.resolve(conflict)
     trace = engine.trace_last()

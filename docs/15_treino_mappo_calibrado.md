@@ -56,8 +56,24 @@ Resposta aos itens 3 e 4 da seção 3 e ao gate de reserva do relatório de adeq
 
 O motor carrega o checkpoint escolhido, com o sha256 conferido, por `CARDL_SELECTION=experiments/training/selection.json`.
 
-**Determinismo:** `train_seed` fixa as sementes de `random`, NumPy e PyTorch, um thread e algoritmos reprodutíveis (`set_determinism`). Os checkpoints atuais são de antes dessa mudança; um novo treino é necessário para conferir a reprodução bit a bit.
+**Determinismo:** `train_seed` fixa as sementes de `random`, NumPy e PyTorch, um thread e algoritmos reprodutíveis (`set_determinism`). Conferido no retreino de 2026-12-14 (seção 5): dois treinos da semente 101 deram o mesmo checkpoint, byte a byte.
 
 **Gate de reserva:** `tests/test_cardl.py::test_reserve_gate_latency_within_budget` exige decisão em toda chamada. A decisão do MAPPO só vale dentro do orçamento (`CARDL_TIME_BUDGET_MS`, 20 ms); fora dele, ou sem checkpoint, sha256 divergente, baixa confiança ou conflito fora do escopo, vale a RDL-N1.
 
 **Continua pendente:** a validação pré-registrada RDL-N2 × RDL-N1 na bancada NORI com E2 real, com a semente escolhida por este critério.
+
+## 5. Retreino com o SDL real (2026-12-14)
+
+A Fase 1 tornou o SDL do RIC (DBaaS) obrigatório e removeu o armazenamento em memória (commit `0fb61695`). O Safety Guard do ambiente de treino e o baseline B3 passaram a usar `SdlRepository` (namespace `cardl-treino`, ou `CARDL_SDL_NAMESPACE`), e os testes usam o DBaaS real num namespace próprio por teste. Sem DBaaS, o treino e os testes param.
+
+O MAPPO foi retreinado com o mesmo desenho da seção 1: sementes 101–103, 2000 episódios cada. O núcleo da Fase 1 estava no commit `cd7dbbec`. O DBaaS foi o de testes da bancada (namespace `rdl-testes` do Kubernetes). A seleção seguiu o critério da seção 4, nas sementes de validação 8001–8010 (`experiments/training_20261214/selection.json`, agora também em `experiments/training/selection.json`):
+
+| Semente | Recompensa média | Violação do SLA crítico | Satisfação do eMBB | Situação |
+| :-: | :-: | :-: | :-: | :-- |
+| 101 | 69,23 | 1,77 % | 0,861 | **selecionada** |
+| 102 | 67,86 | 0,42 % | 0,834 | violação ≤ limite do CMDP |
+| 103 | 63,57 | 26,15 % | 1,000 | violação acima do limite do CMDP |
+
+- **Checkpoint selecionado:** `experiments/training_20261214/mappo_seed101/actor_critic.pt`, sha256 `bbbef58d8b6337279663c45d6e70395aeae2ce1a6a78555354df841114fdd6cd`.
+- **Determinismo:** um segundo treino da semente 101 deu o mesmo sha256.
+- **Diferença para o checkpoint anterior** (`77f88301…`, núcleo da Fase 1 em `a0cb21eb`): o núcleo da Fase 1 mudou entre os dois treinos. O resultado da seleção é o mesmo: 101 selecionada, 102 elegível, 103 excluída.
