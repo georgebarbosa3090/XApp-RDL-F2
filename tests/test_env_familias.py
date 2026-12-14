@@ -4,7 +4,7 @@ import json
 import numpy as np
 
 from src.conflict_types import ConflictEvent, ConflictSeverity, ConflictType, XAppAction
-from src.infrastructure.memory_module import MemoryModule
+from tests.sdl_real import novo_sdl
 
 from cardl.families import E, HOLD_BOTH, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH, M
 from cardl.hierarchy import HierarchicalReasoning
@@ -120,7 +120,7 @@ def test_family_policy_decides_direct_power_conflict_from_kpm(tmp_path):
     sha = __import__("hashlib").sha256(ckpt.read_bytes()).hexdigest()
     (sel_dir / "selection.json").write_text(json.dumps({"dims": DIMS.as_dict(), "families": {
         E: {"selected": {"seed": 1, "checkpoint": str(ckpt), "sha256": sha}}, M: {"selected": None}}}), encoding="utf-8")
-    engine = HierarchicalReasoning(MemoryModule())
+    engine = HierarchicalReasoning(novo_sdl())
     info = engine.load_family_policies(str(sel_dir / "selection.json"))
     assert info["families"][E]["sha256"] == sha and info["families"][M] is None
     es = XAppAction(xapp_id="energysaver_greenran", node_id="gnb_0", parameter="TX_POWER", value=4.0, priority=70)
@@ -140,7 +140,7 @@ def test_exploration_samples_admissible_actions_with_propensity():
     es = XAppAction(xapp_id="energysaver_greenran", node_id="gnb_0", parameter="TX_POWER", value=4.0, priority=70)
     cco = XAppAction(xapp_id="cco", node_id="gnb_0", parameter="TX_POWER", value=10.0, priority=75)
     conflict = ConflictEvent(ConflictType.DIRECT, ConflictSeverity.MEDIUM, [es, cco])
-    engine = HierarchicalReasoning(MemoryModule())
+    engine = HierarchicalReasoning(novo_sdl())
     engine.complexity_threshold = 0.5
     engine.enable_exploration(1.0, seed=3)                        # ε = 1: uniforme entre as admissíveis
     seen = set()

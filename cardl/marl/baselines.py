@@ -1,5 +1,6 @@
 """Políticas de referência no ambiente calibrado: B0–B2 e a RDL-N1 da Fase 1 (B3)."""
 
+import os
 from typing import Callable, List
 
 from cardl.marl.env import SLOTS, CalibratedSliceEnv
@@ -41,11 +42,11 @@ def b3_hrdl(env: CalibratedSliceEnv) -> List[int]:
     """RDL-N1: TVS da Fase 1 (``Reasoning.resolve``) sobre o conflito direto de cada alvo."""
     from src.conflict_types import ConflictEvent, ConflictSeverity, ConflictType, XAppAction
     from src.core.reasoning import Reasoning
-    from src.infrastructure.memory_module import MemoryModule
+    from src.infrastructure.sdl_repository import SdlRepository
 
     reasoning = getattr(b3_hrdl, "_reasoning", None)
     if reasoning is None:
-        reasoning = Reasoning(MemoryModule())
+        reasoning = Reasoning(SdlRepository(namespace=os.getenv("CARDL_SDL_NAMESPACE", "cardl-treino")))
         b3_hrdl._reasoning = reasoning  # type: ignore[attr-defined]
     out = []
     for a in range(len(env.proposals)):
