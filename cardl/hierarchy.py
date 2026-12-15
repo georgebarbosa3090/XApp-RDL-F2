@@ -109,7 +109,8 @@ class HierarchicalReasoning(CARDLReasoning):
             self._last_trace.update(family_policy_sha256=record.policy_sha256, family_action=record.action)
         if record is not None and record.source.startswith("EXPLORACAO"):
             self._last_trace.update(family_action=record.action, propensity=record.confidence,
-                                    action_probabilities=record.probabilities, fallback_reason="")
+                                    action_probabilities=record.probabilities, explore_sides=record.sides,
+                                    fallback_reason="")
         return resolution
 
     def trace_last(self) -> Dict[str, Any]:
