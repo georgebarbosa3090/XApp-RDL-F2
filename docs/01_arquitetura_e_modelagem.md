@@ -4,6 +4,67 @@ Este documento descreve o que a Fase 2 acrescenta à RDL e como o modelo aprendi
 
 ## 1. Onde a RDL-N2 entra
 
+### 1.1 Arquitetura geral: os dois níveis, o Non-RT RIC e a RAN
+
+Visão de ponta a ponta, conforme o que roda na bancada ([Fase 1, docs/20 §8](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/20_clusters_k3s_e_k8s.md)) e na malha fechada da pilha nativa ([Fase 1, docs/12](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/12_xapps_originais_malha_fechada.md)). As linhas cheias são mensagens; as tracejadas, configuração ou exportação.
+
+```mermaid
+flowchart TB
+    subgraph NONRT["Non-RT RIC / SMO · namespace nonrtric"]
+        RAPP["rApps<br/>Resource_Optimizer_GR, governança"]
+        PMS["A1-PMS 2.8.1<br/>(A1MediatorAdapterI)"]
+        NEO["Neo4j 5.26<br/>exportação do grafo (CronJob)"]
+        RAPP --> PMS
+    end
+
+    subgraph NEAR["Near-RT RIC O-RAN SC Release J · namespace ricplt"]
+        A1M["A1 Mediator"]
+        E2T["E2Term"]
+        PLAT["E2Mgr · SubMgr · RtMgr · AppMgr"]
+        DB[("DBaaS<br/>SDL do RIC")]
+    end
+
+    subgraph XAPPS["xApps · namespace ricxapp"]
+        PROP["xApps proponentes<br/>TS, AD e QP originais, qSlice, EnergySaver-GR,<br/>Load Balancer, CCO, MRO, …"]
+        subgraph RDL["RDL (kpm-probe, RDL_LEVEL=N12)"]
+            PER["Percepção (F1)<br/>conflitos + grafo de conhecimento"]
+            ROT{"Roteador (F2)<br/>C ≥ 1,8 ou conflito<br/>recente no alvo?"}
+            N1["RDL-N1 (F1)<br/>TVS / EEVS"]
+            N2["RDL-N2 (F2)<br/>MAPPO com restrição"]
+            SG["Refinement / Safety Guard (F1)"]
+            PER --> ROT
+            ROT -->|"não"| N1
+            ROT -->|"sim"| N2
+            N2 -.->|"reserva"| N1
+            N1 --> SG
+            N2 --> SG
+        end
+    end
+
+    subgraph RAN["RAN simulada"]
+        NORI["Bancada NORI · namespace ricsim<br/>ns-3.42 + 5G-LENA + e2sim<br/>E2 real"]
+        NAT["Pilha nativa<br/>ns-3.48 + 5G-LENA v5.1<br/>sem E2: orquestrador, A1 simulada"]
+    end
+
+    PMS -->|"A1: políticas 20000, 20001, 20002"| A1M
+    A1M -->|"RMR 20010"| RDL
+    PROP -->|"propostas, RMR 30000"| PER
+    NORI <-->|"E2AP: Setup, KPM Indication,<br/>RC Control / ACK"| E2T
+    E2T <-->|"RMR"| RDL
+    E2T -->|"KPM (subscrição própria)"| PROP
+    PLAT --- E2T
+    SG -->|"RIC Control E2SM-RC"| E2T
+    RDL <-->|"estado"| DB
+    RDL -.->|"exportação"| NEO
+    NAT <-->|"KPM e ações por janela<br/>(co-simulação)"| RDL
+```
+
+- **Bancada NORI:** a cadeia é a da O-RAN. O KPM sai do nó E2 do NORI e chega pelo E2Term, e o Control volta pelo mesmo caminho. A governança (NetworkPolicy) impede que uma proponente fale direto com o E2Term: só a RDL envia Control.
+- **Pilha nativa:** o orquestrador da Fase 1 roda as xApps e a RDL no mesmo processo e troca KPM e ações com o ns-3 a cada janela. A A1 é simulada; o SDL é o do RIC real. O multicélula pelo NORI, que poria um nó E2 por gNB, não foi concluído ([Fase 1, docs/17 §1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/17_ric_real_em_todas_simulacoes.md)).
+- **A1:** o tipo 20000 ajusta os pesos e limites da RDL-N1, o 20001 traz as regras do GreenRAN e o 20002 (`CARDL_Model_Policy`) liga ou desliga o MAPPO e muda a confiança mínima.
+
+### 1.2 Dentro da RDL
+
 A Fase 2 não tem xApp própria. Ela troca o raciocínio da `RDLxApp` da Fase 1 por um raciocínio em dois níveis e deixa todo o resto igual.
 
 ```mermaid
@@ -91,7 +152,97 @@ O custo é $c_t = 1$ quando a fatia crítica recebe menos de 95 % da demanda, e 
 | Restrição | multiplicador de Lagrange por ascensão dual (início 0,5; passo 0,05), com alvo no limite de custo de 5 % |
 | Determinismo | sementes de `random`, NumPy e PyTorch fixas, um thread, algoritmos reprodutíveis (`set_determinism`) |
 
-Treino, seleção e resultados no ambiente estão em [docs/15](15_treino_mappo_calibrado.md).
+
+### 5.1 Sequência de uma decisão (inferência)
+
+O que acontece com um conflito de alta complexidade na janela de decisão, conforme `cardl/hierarchy.py` (`route`, `resolve`) e `cardl/engine.py` (`_resolve`, `_marl_ineligible`, `_resolve_by_mappo`). A `RDLxApp` é a da Fase 1, que também faz a percepção, a validação e o envio.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant X as xApps proponentes
+    participant APP as RDLxApp (F1)<br/>Percepção
+    participant KG as Grafo de conhecimento
+    participant R as Roteador<br/>HierarchicalReasoning
+    participant N2 as RDL-N2<br/>CARDLReasoning
+    participant M as Ator MAPPO<br/>(checkpoint com sha256)
+    participant N1 as RDL-N1<br/>TVS / EEVS
+    participant SG as Refinement /<br/>Safety Guard (F1)
+    participant RAN as RAN<br/>(E2Term → NORI, ou ns-3 nativo)
+
+    X->>APP: propostas da janela (RMR 30000)
+    APP->>KG: registra o conflito
+    APP->>R: resolve(conflito)
+    R->>R: complexidade C(c,s)
+    R->>KG: conflitos no mesmo alvo nos últimos 5 s
+    alt C < 1,8 e nenhum conflito recente
+        R->>N1: resolve (baixa complexidade)
+        N1-->>R: ação vencedora
+    else C ≥ 1,8 ou conflito recente
+        R->>N2: resolve
+        N2->>N2: família (classify) e elegibilidade
+        Note over N2: inelegível: xApp de teste ou evento do cenário,<br/>sem checkpoint, MARL desligado pela A1 20002,<br/>tipo ou parâmetro fora do escopo, candidatas demais
+        alt elegível
+            N2->>M: observação (19 valores) e máscara
+            Note over M: agente (fatia crítica se prioridade ≥ 90),<br/>demanda do KPM, teto vigente,<br/>até 3 candidatas × 4 atributos
+            M-->>N2: probabilidades das 4 ações (3 candidatas + no-op)
+            N2->>N2: argmax e conferências
+            alt candidata, confiança ≥ 0,5 e tempo ≤ 20 ms
+                N2-->>R: ação vencedora (origem MAPPO)
+            else no-op, confiança baixa, estouro do tempo ou erro
+                N2->>N1: reserva
+                N1-->>R: ação vencedora (origem RDL-N1, com o motivo)
+            end
+        else inelegível
+            N2->>N1: reserva
+            N1-->>R: ação vencedora (origem RDL-N1, com o motivo)
+        end
+    end
+    R->>R: rastro: nível, família, C, origem, confiança, latência, motivo
+    R-->>APP: resolução
+    APP->>SG: valida limites físicos, histerese e frequência por alvo
+    alt aprovada
+        SG->>RAN: RIC Control E2SM-RC
+        RAN-->>SG: ACK ou Failure (sem resposta: timeout e rollback)
+    else recusada
+        SG-->>APP: recusa registrada
+    end
+```
+
+### 5.2 Sequência do treino
+
+O treino roda fora da RAN, no ambiente calibrado da família A (`cardl/marl/env.py`), conforme `cardl/marl/train.py` (`train_seed`) e `cardl/marl/mappo.py` (`update`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as train_seed
+    participant ENV as CalibratedSliceEnv<br/>(2 agentes, 96 passos)
+    participant A as Ator compartilhado
+    participant C as Crítico centralizado<br/>(valor de R e de custo)
+    participant L as Multiplicador λ
+
+    loop a cada 4 episódios, até o total de --episodes (padrão 400)
+        loop 4 episódios
+            T->>ENV: reset(semente sorteada)
+            loop 96 passos
+                ENV->>A: observação de cada agente
+                A-->>ENV: ações amostradas (máscara aplicada)
+                ENV-->>T: recompensa R, custo (1 se a fatia crítica < 95 % da demanda), estado global
+            end
+        end
+        T->>C: valores de R e do custo no estado global
+        C-->>T: vantagens GAE (γ = 0,97 e λ_GAE = 0,95) de R e do custo
+        T->>L: λ atual
+        T->>A: PPO com clip 0,2, 4 épocas, minilote 256,<br/>vantagem lagrangiana = A_R − λ·A_custo
+        T->>C: regressão dos retornos (erro quadrático)
+        T->>L: λ ← max(0, λ + 0,05 · (custo médio − 0,05))
+    end
+    T->>T: salva o checkpoint (sha256) e o manifesto (commits, curva de calibração)
+    T->>ENV: avaliação nas sementes 9001–9020 contra B0–B3
+```
+
+A seleção entre as sementes treinadas e os resultados estão em [docs/15](15_treino_mappo_calibrado.md).
 
 ## 6. Famílias de conflito
 
