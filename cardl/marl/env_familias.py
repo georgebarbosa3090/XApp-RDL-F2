@@ -70,7 +70,7 @@ def gnb_of(node_or_gnb: Any) -> int:
 
 
 def ad_flags(ad: Optional[Dict[str, Any]]) -> Tuple[float, float, float]:
-    """Marca do AD na proposta (handover do TS; docs/20 §5 da Fase 1): (marcado, degradação de vazão, degradação de
+    """Marca do AD na proposta (handover do TS; docs/08 §A.5 da Fase 1): (marcado, degradação de vazão, degradação de
     rádio RSRP/RSRQ). Sem marca, zeros: propostas de outras xApps e dados anteriores a 2026-11-24."""
     if not ad:
         return (0.0, 0.0, 0.0)
