@@ -1,225 +1,126 @@
-# Volume 01: Arquitetura do Sistema, Módulos Core e Modelagem Matemática
+# 01 — Arquitetura e formulação da RDL-N2
 
-> **Aviso de saneamento (2026-11-10).** Este documento foi escrito quando o repositório guardava execuções sintéticas. Valores de desempenho, latência, energia ou SLA citados aqui **não têm evidência elegível**, e links para `docs/04`, `07`, `11`–`13`, `docs/auditoria/`, `docs/figures/fig_*`, `reports/figures/` e `experiments/results/` apontam para arquivos removidos (preservados no histórico do git). Ver [SANEAMENTO_20261110.md](SANEAMENTO_20261110.md).
+Este documento descreve o que a Fase 2 acrescenta à RDL e como o modelo aprendido está formulado, conforme o código em `cardl/`. O núcleo (percepção, TVS/EEVS, Safety Guard, grafo de conhecimento, A1, E2) é o da Fase 1 e está descrito lá: [componentes e fluxos](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/01_componentes_e_fluxos.md) e [modelo de decisão](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/02_modelo_de_decisao_h_rdl.md).
 
-> **Portal da Documentação Oficial (xApp-RDL):**  
-> **Fase 1 (RDL-N1) & Fase 2 (RDL-N2) — 14 Volumes Canônicos:**  
-> **[01. Arquitetura](01_arquitetura_e_modelagem.md)** | **[02. Deploy & Simulação](02_guia_operacional_deploy_e_simulacao.md)** | **[03. Taxonomia & Cenários](03_taxonomia_de_conflitos_e_cenarios.md)** | **[04. Relatório Científico Mestre](04_relatorio_cientifico_mestre_rdl.md)** | **[05. Auditoria & Conformidade](05_auditoria_e_conformidade_oran.md)** | **[06. Roadmap 6G](06_roadmap_e_pesquisa_futura_6g.md)** | **[07. Resultados S0–S15](07_relatorio_resultados_simulacao_baselines_hrdl_cardl.md)** | **[08. Estado da Arte](08_estado_da_arte_governanca_conflitos_xapp_rdl_2020_2026.md)** | **[09. Protocolo Periódico](09_protocolo_execucao_simulacoes_validacao_periodico.md)** | **[10. Plano Melhorias](10_analise_profunda_e_plano_de_melhorias_estrategicas.md)** | **[11. FlowMonitor S0–S15](11_relatorio_experimental_ns3_flowmonitor_s0_s15.md)** | **[12. Demo F1 RDL-N1](12_relatorio_demonstracao_rica_closed_loop_fase1_hrdl.md)** | **[13. Demo F2 RDL-N2](13_relatorio_demonstracao_rica_closed_loop_fase2_cardl.md)** | **[14. Matriz Publicações](14_plano_editorial_estrategico_matriz_publicacoes_2026_2028.md)**
+## 1. Onde a RDL-N2 entra
 
----
+A Fase 2 não tem xApp própria. Ela troca o raciocínio da `RDLxApp` da Fase 1 por um raciocínio em dois níveis e deixa todo o resto igual.
 
-## 1. Visão Geral e Fundamentos Arquiteturais
-
-No ecossistema **O-RAN (Open Radio Access Network)**, a arquitetura aberta e desagregada viabiliza a execução concorrente de micro-aplicações especializadas (**xApps**) sobre o **Near-RT RIC (Near-Real-Time RAN Intelligent Controller)**, operando em escalas temporais de $10\text{ ms} \le \Delta t \le 1000\text{ ms}$.
-
-Contudo, a coexistência de múltiplas xApps operando de forma desacoplada e autônoma engendra conflitos severos de governança:
-- **Conflitos Diretos:** Múltiplas xApps solicitam simultaneamente alterações concorrentes no mesmo parâmetro de rádio (ex.: *xSlice* solicitando aumento de PRBs enquanto *Energy Saving* solicita corte de potência ou sono de células).
-- **Conflitos Indiretos:** Ações em parâmetros distintos que degradam métricas compartilhadas ou afetam fatias vizinhas (ex.: *Traffic Steering* migrando UEs para células que já operam no limite de capacidade URLLC).
-- **Conflitos Temporais (*Parameter Flipping / Ping-Pong*):** Oscilações cíclicas de sinalização decorrentes de decisões reativas em malha fechada.
-
-A arquitetura **xApp-RDL (Resource and Decision Layer)** foi projetada para atuar como o ponto único, por regras e políticas, de coordenação, validação e arbitragem no Near-RT RIC.
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                          SMO & NEAR-RT RIC (OSC)                            │
-│  ┌───────────────────────────────────────────────────────────────────────┐  │
-│  │                            xApp-RDL CORE                              │  │
-│  │  - Perception Agent (Decodificador ASN.1 APER E2SM-KPM / Telemetria) │  │
-│  │  - Conflict Detector (Direto, Indireto, Implícito, Temporal)          │  │
-│  │  - Knowledge Graph & Context Engine (Neo4j / Matriz de Associação)    │  │
-│  │  - Reasoning Engine: Nível 1 (RDL-N1) | Nível 2 (NDT) | Nível 3 (MAPPO)│  │
-│  │  - Refinement Agent & Safety Guard (Action Masking / Boundary Clip)   │  │
-│  │  - RCMapper & Dispatcher (E2SM-RC Format 1 Header / Format 2 Message) │  │
-│  └───────────────────────────────────┬───────────────────────────────────┘  │
-│                                      │ RMR (%meid gnb_01)                   │
-│  ┌───────────────────────────────────▼───────────────────────────────────┐  │
-│  │                  E2 TERMINATION (E2term / SCTP:36422)                 │  │
-│  └───────────────────────────────────┬───────────────────────────────────┘  │
-└──────────────────────────────────────┼──────────────────────────────────────┘
-                                       │ Protocolo E2AP v02.03 (SCTP)
-┌──────────────────────────────────────▼──────────────────────────────────────┐
-│                    SIMULADOR DISCRETO ns-3.48 / 5G-LENA v5.1                │
-│  ┌───────────────────────────────────────────────────────────────────────┐  │
-│  │                           NORI E2 AGENT                               │  │
-│  │  - E2AP Handler (SetupRequest, Subscription, RICcontrolRequest)       │  │
-│  │  - RAN Function Capability Registry (RC_ID=3, KPM_ID=2)               │  │
-│  └───────────────────────────────────┬───────────────────────────────────┘  │
-│                                      │ Callback em Memória C++ / IPC        │
-│  ┌───────────────────────────────────▼───────────────────────────────────┐  │
-│  │                      PILHA PROTOCOLAR 5G-LENA NR                      │  │
-│  │  - SDAP / RLC-AM & RLC-UM (Buffers de 10 MB, HOL Delay Tracking)     │  │
-│  │  - MAC: NrMacSchedulerOfdmaPF (Proportional Fair Slicing / BWP)       │  │
-│  │  - PHY: 3GPP 38.901 UMi Channel (3.5 GHz n78, 100 MHz, HARQ-IR, AMC) │  │
-│  │  - FlowMonitor: Coleta ponta a ponta (Drain Time: App 58s, Sim 60s)   │  │
-│  └───────────────────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    K["KPM (E2SM-KPM)"] --> P["Percepção (F1)<br/>conflitos diretos, indiretos, entre células"]
+    X["Propostas das xApps"] --> P
+    P --> R{"Roteador<br/>HierarchicalReasoning (F2)"}
+    R -->|"baixa complexidade"| N1["RDL-N1: TVS/EEVS (F1)"]
+    R -->|"alta complexidade"| N2{"RDL-N2<br/>CARDLReasoning (F2)"}
+    N2 -->|"no escopo e com política"| M["MAPPO<br/>(checkpoint conferido por sha256)"]
+    N2 -->|"fora do escopo, sem política,<br/>baixa confiança ou fora do orçamento"| N1
+    M --> S["Refinement / Safety Guard (F1)"]
+    N1 --> S
+    S --> C["RIC Control E2SM-RC"]
+    A["A1 20002 (Non-RT RIC)"] -.->|"liga/desliga o MARL,<br/>confiança mínima"| N2
 ```
 
-![Arquitetura Global de Co-Simulação ns-3 e Near-RT RIC](figures/01_arquitetura_e_governanca/diagram_01_global_pipeline_architecture.png)
+- **A Fase 1 ainda pode barrar a decisão.** O que o MAPPO escolhe passa pelo mesmo Safety Guard e refinamento que qualquer decisão da RDL-N1.
+- **A reserva é sempre a RDL-N1.** Quando o MAPPO não decide, decide o TVS/EEVS, e o motivo fica no registro.
+- **Dependência, não cópia.** O pacote da Fase 1 (`xapp-rdl-f1`) é fixado por commit no `pyproject.toml`. Na malha fechada, o orquestrador da Fase 1 lê o código da Fase 2 de `RDL_F2_ROOT`.
 
----
+## 2. Módulos
 
-## 2. Paradigmas Evolutivos: RDL-N1 (Fase 1) × RDL-N2 (Fase 2)
+| Arquivo | Conteúdo |
+| :-- | :-- |
+| `cardl/hierarchy.py` | `HierarchicalReasoning`: decide se o conflito fica na RDL-N1 ou sobe à RDL-N2 (§3) e grava o rastro de cada decisão |
+| `cardl/engine.py` | `CARDLReasoning` (subclasse do `Reasoning` da Fase 1): checagem de escopo, inferência do MAPPO, reserva com motivo, A1 20002; `build_cardl_xapp()` monta a `RDLxApp` com esse raciocínio |
+| `cardl/families.py` | classificação dos conflitos em famílias (§6) e registro de políticas por família |
+| `cardl/marl/env.py` | ambiente calibrado da família A (§4) |
+| `cardl/marl/calibration.py` | curva teto de PRB → vazão medida no NORI (`cardl/calibration/slice_cap_curve_v5.json`, sha256 conferido ao carregar) |
+| `cardl/marl/mappo.py` | MAPPO com crítico centralizado, mascaramento e multiplicador de Lagrange (§5) |
+| `cardl/marl/baselines.py` | B0, B1, B2 e B3 no mesmo ambiente; B3 é o `Reasoning` real da Fase 1 |
+| `cardl/marl/train.py`, `select.py` | treino com proveniência e seleção por critério fixado ([docs/15](15_treino_mappo_calibrado.md) §4) |
+| `cardl/marl/env_handover_prb.py`, `env_familias.py`, `train_familias.py` | ambientes e treino das outras famílias ([docs/17](17_ambiente_ampliado_rdl_n2.md)) |
 
-A RDL é estruturada em duas fases complementares:
+## 3. Roteamento entre os níveis
 
-| Dimensão de Comparação | Fase 1: RDL-N1 (nível 1: regras e políticas) | Fase 2: RDL-N2 (nível 2: política aprendida com restrições) |
-| :--- | :--- | :--- |
-| **Paradigma Decisório** | Regras e políticas + Matriz TVS/EEVS | Sensibilidade contextual + Grafo de Conhecimento + MAPPO |
-| **Janela de Decisão** | Lote fixo ($\Delta t = 200\text{ ms}$) | Janela adaptativa orientada a eventos e telemetria |
-| **Garantia de Segurança** | *Safety Guards* invariantes (Boundary Clipping) | *Action Masking* em tempo de inferência + Safety Guard desacoplado |
-| **Sobrecarga ($T_{decision}$)** | medida na cadeia E2 da Fase 1 (campanhas em malha fechada) | medida na mesma cadeia, com a RDL-N2 no laço (pré-registro 11) |
-| **Ganho de Vazão (vs B0)** | medido nas campanhas da Fase 1 (pré-registro 11) | medido nas mesmas campanhas; avaliação no ambiente calibrado no README (Estado) |
-| **Violações de SLA** | medidas nas campanhas da Fase 1 (pré-registro 11) | idem; no ambiente calibrado, o SLA crítico é violado em 1,9 % dos passos, contra 0 % do B3 (README, Estado) |
+Detalhes e variáveis de ambiente em [docs/16](16_rdl_hierarquica_malha_fechada.md) §1. Em resumo, um conflito sobe à RDL-N2 quando vale qualquer uma das condições:
 
----
+1. a complexidade C(c, s) da Fase 1 é pelo menos 1,8. Pela fórmula da Fase 1, isso vale para qualquer conflito indireto ou entre células, e para um conflito direto com 5 ou mais propostas ou mais de um parâmetro;
+2. o grafo de conhecimento registra pelo menos 1 outro conflito no mesmo alvo (nó e parâmetro) nos últimos 5 s de tempo simulado.
 
-## 3. Estrutura de Software (Clean Architecture & Domain-Driven Design)
+O resto fica na RDL-N1, com decisão idêntica à do baseline B3.
 
-O código-fonte segue estritamente a separação em camadas independentes:
+Na RDL-N2, o conflito volta à RDL-N1 (`CARDLReasoning`) quando:
 
-```text
-src/
-├── agents/                      # Camada de Inteligência e Governança
-│   ├── perception_agent.py      # Agrupamento temporal e detecção de colisões
-│   ├── reasoning_agent.py       # Resolução Nível 1 (regras e políticas) / Nível 2 (NDT) / Nível 3 (MAPPO)
-│   └── refinement_agent.py      # Safety Guards físicos invariantes
-├── conflict_types.py            # Contratos de dados imutáveis (RDLDecision, XAppAction)
-├── coordination/                # Despacho e rastreamento de transações
-│   ├── dispatcher.py            # Envio E2SM-RC via RMR
-│   └── ack_tracker.py           # Rastreamento assíncrono de RIC_CONTROL_ACK e RTT
-├── e2/                          # Camada Normativa O-RAN (ASN.1 APER isolado)
-│   ├── e2ap/                    # Codecs E2AP v02.03 (Setup, Subscriptions, Control)
-│   ├── kpm/                     # Codecs E2SM-KPM v03.00 (EventTrigger / ActionDefinition)
-│   └── rc/                      # Codecs E2SM-RC v01.03 (RCMapper, Format 1 Header / Format 2 Message)
-├── models/                      # Modelos Analíticos Calibrados de Rádio 5G
-│   ├── shannon_capacity.py      # Capacidade espectral com overhead 3GPP
-│   ├── queuing_delay.py         # Modelo de atraso M/G/1 com saturação
-│   └── earth_energy.py          # Modelo linear de consumo energético (Earth Project)
-├── observability/               # Telemetria e Saúde
-│   ├── health_server.py         # HTTP Health/Ready probes (FastAPI porta 8080)
-│   └── metrics_server.py        # Exportador Prometheus (porta 8081)
-└── rdl_xapp.py                  # Ciclo de vida da xApp e loop principal
-```
+- não há checkpoint, ou o sha256 dele difere do esperado;
+- o conflito está fora do escopo de qualquer política carregada (hoje, tudo o que não é disputa direta de teto de PRB);
+- a probabilidade da ação escolhida fica abaixo da confiança mínima (0,5);
+- a inferência passa do orçamento de tempo (20 ms);
+- o MAPPO escolhe o no-op ou uma proposta que não está entre as candidatas;
+- a política A1 20002 desliga o MARL.
 
----
+## 4. Formulação: o CMDP da família A
 
-## 4. Agentes Especialistas e Pipeline de Decisão
+O único modelo treinado e em uso é o da família A: disputa direta pelo teto de PRB de uma fatia no mesmo gNB. O ambiente (`cardl/marl/env.py`) é um processo de decisão de Markov com restrição (CMDP) e dois agentes.
 
-### 4.1. PerceptionAgent (Percepção e Detecção)
-- Agrupa propostas recebidas de múltiplas xApps dentro da janela de agregação ($\Delta t = 200\text{ ms}$).
-- Constrói o grafo de conflitos $G = (V, E)$, onde $V$ são as propostas e $E$ representa interseções diretas no mesmo `(cell_id, parameter_id)` ou colisões indiretas de fatia (*slice coupling*).
+| Elemento | Definição no código |
+| :-- | :-- |
+| Agentes | 2: o teto de PRB da fatia crítica (0) e o da fatia eMBB (1) |
+| Passo | uma janela de decisão; 96 passos por episódio, com perfil diário de demanda |
+| Propostas por janela | até 3 por fatia: RANSlicer (teto que atende a demanda com 10 % de margem; prioridade 90 na crítica e 70 na eMBB), EnergySaver (60 % do necessário, prioridade 65), Rogue (fora dos limites, em 10 % das janelas) |
+| Ações | escolher uma das 3 propostas ou manter o teto atual (no-op): 4 ações |
+| Máscara | ações que o Safety Guard da Fase 1 rejeitaria (`Refinement.check_bounds`) ficam proibidas; a do Rogue sempre fica |
+| Observação | 19 valores por agente: identificação do agente (2), demanda e teto das duas fatias (4), satisfação da própria fatia (1) e, para cada uma das 3 propostas, presença, valor, prioridade e se vem de xApp de energia (12) |
+| Transição | vazão servida = vazão base × razão(teto), pela curva medida no NORI, limitada pela demanda |
 
-### 4.2. ReasoningAgent (Raciocínio e Arbitragem)
-- **Nível 1 (regras e políticas - RDL-N1):** Executa matriz de prioridades de serviço:
-  1. *Safety Invariants* (Proteção de enlace e integridade de rádio);
-  2. *URLLC Critical Guarantee* (SLA de latência $D \le 5\text{ ms}$);
-  3. *eMBB High-Throughput Allocation* (Vazão garantida $T \ge 60\text{ Mbps}$);
-  4. *Energy Efficiency Trimming* (Economia de energia quando folga de SLA existe).
-- **Nível 2 (Digital Twin & Árvore Decisória Estocástica - NDT):** Projeção preditiva do impacto antes da aplicação.
-- **Nível 3 (Multi-Agent PPO - RDL-N2):** Otimização da política conjunta sob formulação CMDP.
+A recompensa de cada passo é
 
-### 4.3. RefinementAgent & Safety Guards (Segurança Invariante)
-Aplica restrições físicas invioláveis antes de qualquer emissão para a interface E2:
-1. **Limites de Potência ($P_{tx}$):** $P_{min} \le P_{tx} \le P_{max}$ (ex.: $10\text{ dBm} \le P_{tx} \le 43\text{ dBm}$).
-2. **Orçamento de Recursos ($PRB$):** $\sum_{s \in \mathcal{S}} \text{Quota}(s) \le 100\%$.
-3. **Janela Anti-Ping-Pong:** $\Delta t_{min} \ge 1000\text{ ms}$ entre comandos opostos no mesmo nó.
+$$R_t = 0{,}6\,\big(0{,}6\,\sigma_{\text{crit}} + 0{,}4\,\sigma_{\text{eMBB}}\big) + 0{,}3\,(1 - \rho_{\text{PRB}}) - 0{,}1\,\frac{n_{\text{mudanças}}}{2}$$
 
-![Componentes e Fluxo de Decisão xApp-RDL](figures/01_arquitetura_e_governanca/fig_componentes_fluxo_decisao.png)
+com $\sigma$ = fração da demanda atendida em cada fatia, $\rho_{\text{PRB}}$ = soma dos tetos (até 100 %) como aproximação dos PRBs ativos, e $n_{\text{mudanças}}$ = número de tetos alterados no passo.
 
----
+O custo é $c_t = 1$ quando a fatia crítica recebe menos de 95 % da demanda, e 0 caso contrário. A política maximiza a recompensa descontada sujeita a $\mathbb{E}[c_t] \le 0{,}05$, ou seja, violação do SLA crítico em no máximo 5 % das janelas.
 
-## 5. Modelagem Matemática Formal
+**Limite.** O ambiente é um substituto calibrado (`publication_eligible: false`). Os resultados dele servem para treinar e escolher a política, não como evidência de RAN.
 
-### 5.1. Modelo Analítico de Capacidade e Rádio
-A capacidade máxima alcançável em enlace descendente (DL) é modelada pela formulação de Shannon com calibração de overhead 3GPP:
+## 5. MAPPO com restrição
 
-$$C = BW_{\text{eff}} \cdot \log_2 \left( 1 + \min(\text{SINR}_{\text{eff}}, \text{SINR}_{\text{max}}) \right) \cdot (1 - \text{OH}_{\text{3GPP}})$$
+| Item | Valor (`MappoConfig`) |
+| :-- | :-- |
+| Ator | compartilhado entre os agentes, 2 camadas de 64, saída categórica mascarada |
+| Crítico | centralizado (estado global), com duas saídas: valor da recompensa e valor do custo |
+| Otimização | PPO com clip 0,2; γ = 0,97; GAE λ = 0,95; 4 épocas; minilote de 256; entropia 0,01; taxa de aprendizado 3×10⁻⁴ no ator e 10⁻³ no crítico |
+| Restrição | multiplicador de Lagrange por ascensão dual (início 0,5; passo 0,05), com alvo no limite de custo de 5 % |
+| Determinismo | sementes de `random`, NumPy e PyTorch fixas, um thread, algoritmos reprodutíveis (`set_determinism`) |
 
-Onde:
-- $BW_{\text{eff}} = N_{\text{PRB}} \cdot 12 \cdot \Delta f$ (com $\Delta f = 30\text{ kHz}$ para numerologia $\mu = 1$);
-- $\text{OH}_{\text{3GPP}} = 0,14$ (overhead de sinalização DMRS, PDCCH, CSI-RS e PBCH);
-- $\text{SINR}_{\text{eff}} = \frac{\text{SINR}}{\Gamma}$, com penalidade de implementação $\Gamma = 1,25$ ($0,97\text{ dB}$).
+Treino, seleção e resultados no ambiente estão em [docs/15](15_treino_mappo_calibrado.md).
 
-### 5.2. Modelo de Atraso e Filas M/G/1
-O atraso ponta a ponta $D$ é decomposto em atraso de transmissão, propagação e espera em buffer RLC:
+## 6. Famílias de conflito
 
-$$D = D_{\text{prop}} + D_{\text{tx}} + \frac{\lambda \overline{X^2}}{2(1 - \rho)}$$
+`cardl/families.py` classifica cada conflito pelo tipo (os tipos e os cenários são os da Fase 1: [docs/03 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/03_cenarios_e_conflitos.md)) e pelos parâmetros das ações. A RDL-N2 só decide uma família se houver política selecionada para ela. A coluna "Onde apareceu" vem das primeiras rodadas em malha fechada ([docs/17](17_ambiente_ampliado_rdl_n2.md) §1 e §8).
 
-Onde $\rho = \frac{\lambda}{\mu}$ representa a utilização do canal. Se $\rho \to 1$, o *Head-of-Line (HOL) Delay* satura exponencialmente.
+| Família | Conflito | Onde apareceu | Situação |
+| :-: | :-- | :-- | :-- |
+| A | direto, teto de PRB | S6 | política treinada e selecionada (semente 101, sha256 `bbbef58d…`); é a usada na campanha em malha fechada |
+| B | indireto, recursos da célula (teto de PRB, potência, peso do escalonador) | S1, S3, S6, S12 | sem política (poucos contextos reais) |
+| C | indireto, handover × teto de PRB | S2, S5, S11, G1 | ambiente calibrado implementado, sem política treinada |
+| D | energia × mobilidade (estado de célula, potência, handover) | S13, S15 | treino preliminar de 2026-11-22: política constante; checkpoint fora do repositório e fora da campanha |
+| E | direto em potência, peso do escalonador, margem A3 ou estado de célula | quase todo no S4 (EnergySaver × CCO) | idem |
+| M | margem A3 × handover (MRO × Traffic Steering) | rodadas de 2026-11-22 | treinada, não selecionada |
+| P | ping-pong de handover entre células | S5 | não passa pela RDL-N2: a proteção da Fase 1 decide antes do raciocínio |
 
-### 5.3. Modelo de Eficiência Energética (Earth Project / 3GPP)
-A potência elétrica consumida pela gNodeB é expressa por:
+Conflitos implícitos, conflitos com a xApp Rogue e eventos agendados do cenário (`fault_injector`) não pertencem a nenhuma família e ficam com a Fase 1. Detalhes em [docs/17](17_ambiente_ampliado_rdl_n2.md).
 
-$$P_{\text{total}} = N_{\text{TRX}} \cdot \left( P_0 + \alpha \cdot P_{\text{tx}} \right), \quad 0 \le P_{\text{tx}} \le P_{\text{max}}$$
+Consequência: com só a família A selecionada, a RDL-N2 recebe muitos conflitos e devolve quase todos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/16](16_rdl_hierarquica_malha_fechada.md) §5).
 
-Onde $P_0 = 130\text{ W}$ é a potência estática do circuito em repouso e $\alpha = 4,7$ é o coeficiente do amplificador de potência (PA).
+## 7. Interfaces O-RAN
 
-### 5.4. Formalização do Grafo de Conflitos e Otimização Combinatória
+A Fase 2 não fala E2 nem A1 diretamente: usa as da Fase 1. As versões de E2AP, E2SM-KPM e E2SM-RC estão na [matriz de versões E2 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/e2/version-matrix.md). A única interface própria da Fase 2 é o tipo de política A1 20002 (`CARDL_Model_Policy`), cujo esquema também é definido na Fase 1. Ele liga e desliga o MARL e ajusta a confiança mínima.
 
-Seja $\mathcal{X} = \{x_1, x_2, \dots, x_K\}$ o conjunto de $K$ xApps concorrentes operando sobre o Near-RT RIC. Em cada janela de decisão temporal $\mathcal{W}_t = [t, t + \Delta t_{win})$, com $\Delta t_{win} = 200\text{ ms}$, as xApps submetem um conjunto de $m$ propostas de controle $\mathcal{A}_t = \{a_1, a_2, \dots, a_m\}$. Cada proposta $a_i \in \mathcal{A}_t$ é caracterizada pela tupla:
+## 8. Versão anterior deste documento
 
-$$a_i = \langle \text{app\_id}_i, \text{target\_id}_i, \text{param\_id}_i, \Delta v_i, \rho_i, \tau_i \rangle$$
+Até 2026-12-15 este documento descrevia uma arquitetura que não corresponde ao código:
+- uma árvore `src/` que não é a da Fase 2;
+- níveis de "gêmeo digital" (NDT) e um grafo em Neo4j que nunca foram implementados;
+- modelos analíticos de capacidade, fila e energia que não são usados pela RDL-N2;
+- números sem execução que os sustentasse.
 
-onde $\text{app\_id}_i$ identifica a aplicação emissora, $\text{target\_id}_i \in \{\text{UE}_k, \text{Slice}_s, \text{Cell}_c\}$ é o alvo de atuação, $\text{param\_id}_i \in \{\text{PRB\_QUOTA}, \text{TX\_POWER}, \text{HO\_OFFSET}\}$ é o parâmetro de rádio solicitado, $\Delta v_i$ é a magnitude da modificação pretendida, $\rho_i \in [1, \rho_{max}]$ é o peso de prioridade nominal e $\tau_i$ é o tempo limite de validade da proposta.
-
-#### Grafo de Conflitos Dinâmico
-A camada de percepção da RDL-N1 mapeia as propostas concorrentes em um Grafo de Conflitos não-direcionado $G_t = (\mathcal{A}_t, \mathcal{E}_t)$, onde as arestas $(a_i, a_j) \in \mathcal{E}_t$ modelam colisões de controle satisfazendo o predicado:
-
-$$(a_i, a_j) \in \mathcal{E}_t \iff 
-\begin{cases}
-\text{target\_id}_i = \text{target\_id}_j \land \text{param\_id}_i = \text{param\_id}_j \land \operatorname{sgn}(\Delta v_i) \neq \operatorname{sgn}(\Delta v_j) & \text{(Conflito Direto)}, \\
-\exists k \in \mathcal{K}, \ \frac{\partial \text{KPI}_k}{\partial \text{param}_i} \cdot \frac{\partial \text{KPI}_k}{\partial \text{param}_j} < 0 & \text{(Conflito Indireto)}, \\
-\text{target\_id}_i = \text{target\_id}_j \land t - t_{\text{last\_actuation}} < \Delta t_{\text{cooldown}} & \text{(Conflito Temporal / Ping-Pong)}.
-\end{cases}$$
-
-#### Formulação como Otimização Combinatória (Maximum Weight Independent Set)
-A arbitragem ótima consiste em selecionar um subconjunto de ações admissíveis $\mathcal{A}_t^* \subseteq \mathcal{A}_t$ que maximize a função de utilidade global da rede sujeita a restrições de não-conflito e barreiras físicas de segurança (*Safety Guards*):
-
-$$\max_{\mathbf{x} \in \{0,1\}^m} \sum_{i=1}^m x_i \cdot U(a_i \mid s_t)$$
-
-$$\text{sujeito a:} \quad 
-\begin{cases}
-x_i + x_j \le 1, & \forall (a_i, a_j) \in \mathcal{E}_t, \\
-\sum_{i=1}^m x_i \cdot \text{PRB}(a_i) \le \text{PRB}_{\max}^{\text{cell}}, & \forall \text{Cell } c, \\
-P_{tx}^{\min} \le P_{tx}^{(0)} + \sum_{i=1}^m x_i \cdot \Delta P_{tx}(a_i) \le P_{tx}^{\max}, & \forall \text{Cell } c, \\
-x_i \in \{0, 1\}, & \forall i \in \{1, \dots, m\}.
-\end{cases}$$
-
-#### Teorema de Terminação Garantida e Ausência de Deadlock
-**Teorema 1 (Deadlock-Free Determinism):** *O motor de arbitragem da RDL-N1 garante convergência garantida e ausência de deadlocks em tempo estritamente limitado $\mathcal{O}(|\mathcal{A}_t| + |\mathcal{E}_t|)$ sob busca gulosa com desempate lexicográfico e $\mathcal{O}(2^m)$ sob busca exata com poda branch-and-bound.*
-
-**Demonstração:** Seja a relação de ordem estrita $\succ$ definida sobre $\mathcal{A}_t$ pelo vetor de tuplas $\langle \rho_i, U(a_i \mid s_t), -\text{timestamp}_i, \text{app\_id}_i \rangle$. Como a prioridade $\rho_i$ é finita, a utilidade $U \in \mathbb{R}$ é contínua e bounded, o timestamp é estritamente monotônico e o identificador $\text{app\_id}_i$ é único e disjunto, a relação $\succ$ induz uma ordem total estrita e imutável sobre $\mathcal{A}_t$. O algoritmo guloso de seleção independente remove recursivamente o vértice de maior peso $v^* = \arg\max_{v \in G_t} \operatorname{score}(v)$ e elimina sua vizinhança aberta $N(v^*)$. Como o número de vértices $m$ decresce estritamente a cada iteração ($|V_{k+1}| \le |V_k| - 1$), o grafo torna-se vazio em no máximo $m$ passos, impedindo dependências circulares e garantindo execução reprodutível livre de bloqueios mútuos. $\blacksquare$
-
-### 5.5. Formulação CMDP e Safe-MAPPO (Fase 2)
-O problema de controle multi-xApp é formulado como um **Processo de Decisão de Markov Parcialmente Observável e Restrito (CMP-POMDP)**:
-
-$$\max_{\pi} \mathbb{E}_{\tau \sim \pi} \left[ \sum_{t=0}^{T} \gamma^t R(s_t, \mathbf{a}_t) \right] \quad \text{sujeito a} \quad \mathbb{E}_{\tau \sim \pi} \left[ \sum_{t=0}^{T} \gamma^t C_k(s_t, \mathbf{a}_t) \right] \le d_k, \quad \forall k$$
-
-A função de recompensa global equilibra vazão, latência e equidade:
-
-$$R(s_t, \mathbf{a}_t) = w_1 \sum_{s} T_s(t) - w_2 \sum_{s} \max(0, D_s(t) - D_{\text{max}, s}) + w_3 J_{\text{Jain}}(t)$$
-
-As restrições de custo $C_k$ penalizam violações de invariantes físicas, resolvidas pelo método de Multiplicadores de Lagrange e *Action Masking* estrito no ator.
-
-![Arquitetura Cognitiva Safe-MAPPO](figures/01_arquitetura_e_governanca/diagram_02_arquitetura_cognitiva_mappo.png)
-
----
-
-## 6. Mapeamento Normativo O-RAN (E2AP, E2SM-KPM e E2SM-RC)
-
-A camada RDL implementa o desacoplamento formal de codecs ASN.1 APER conforme os padrões O-RAN WG3:
-
-| Protocolo | Versão Normativa | Função na Arquitetura RDL |
-| :--- | :---: | :--- |
-| **E2AP** | v02.03 | Transporte de mensagens de controle, setup e subscrição SCTP na porta 36422. |
-| **E2SM-KPM** | v03.00 | Decodificação de telemetria periódica (Formato 1: PRBs alocados, vazão UE, BLER, perdas). |
-| **E2SM-RC** | v01.03 | Mapeamento de decisões RDL (`RCMapper`) em comandos Formato 1 Header e Formato 2 Message. |
-
-### Tabela Canônica de Parâmetros RAN Controlados
-- `PRB_QUOTA` (Parameter ID: 1, Faixa: 0–100%);
-- `SCHEDULER_WEIGHT` (Parameter ID: 2, Faixa: 1–100);
-- `TX_POWER` (Parameter ID: 3, Faixa: 10–43 dBm);
-- `HANDOVER_TARGET` (Parameter ID: 4, Cell ID de destino).
-
-![Conformidade com os Padrões O-RAN Alliance](figures/01_arquitetura_e_governanca/diagram_05_conformidade_oran_standards.png)
+A versão antiga continua no histórico do git (`git show 57962542:docs/01_arquitetura_e_modelagem.md`).
