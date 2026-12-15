@@ -107,7 +107,14 @@ Descrição: a calibração ajusta distribuições e curvas a partir das janelas
 - **Fora do escopo hoje:** nas execuções N12 já feitas (S5 da P3 e S0–S3 da `cl_n12`), 17 conflitos subiram à RDL-N2 e os 17 voltaram à RDL-N1 como indiretos fora do escopo do MAPPO.
 - **Família C real:** 19 contextos distintos; em 18 o teto de PRB já estava em vigor quando o handover chegou. Na prática, a decisão da família C é segurar ou não o handover.
 - **Perda de conexão depois do handover:** 44 de 187 em até 3 s. Ajuste logístico: probabilidade de 0,60 com o destino 5 dB mais fraco, 0,28 com RSRP igual e 0,03 com o destino 10 dB mais forte.
-- **Políticas fixas no ambiente calibrado** (20 sementes, 9001–9020): manter as duas dá recompensa 48,56 ± 1,54 com perda em 15,2 % dos passos, acima do limite de 5 % do CMDP; segurar sempre o handover dá 35,47 ± 0,40 sem perda. Há um compromisso a aprender: segurar o handover só nos contextos de risco.
+- **Políticas fixas no ambiente calibrado** (20 sementes, 9001–9020; recompensa média por episódio, maior é melhor; desvio-padrão entre os 20 episódios):
+
+  | Política fixa | Recompensa média | Desvio-padrão | Janelas com perda | Dentro do limite de 5 %? |
+  | :-- | --: | --: | --: | :-: |
+  | manter as duas ações | 48,56 | 1,54 | 15,2 % | não |
+  | segurar sempre o handover | 35,47 | 0,40 | 0,0 % | sim |
+
+  Há um compromisso a aprender: segurar o handover só nos contextos de risco.
 
 Descrição: as medidas vêm de `extrair_transicoes.py`, `fit_response` e das políticas fixas `REFERENCE_POLICIES` no ambiente da família C; nenhuma política foi treinada. O ambiente é substituto calibrado e não é evidência de RAN.
 

@@ -8,20 +8,34 @@ Este documento descreve como o modelo da RDL-N2 (família A: disputa direta de t
 
 ## 1. Resultado em vigor (retreino de 2026-12-14)
 
-Avaliação nas 20 sementes de teste (9001–9020), política gulosa, contra os baselines no mesmo ambiente. Fonte: `experiments/training_20261214/mappo_seed{101,102,103}/evaluation.json`.
+Cada política jogou 20 episódios de teste (sementes 9001–9020, que nenhuma delas viu no treino), com a política gulosa e no mesmo ambiente. Fonte: `experiments/training_20261214/mappo_seed{101,102,103}/evaluation.json`.
 
-| Política | Recompensa por episódio | Violação do SLA crítico | PRBs ativos | Satisfação crítica | Satisfação eMBB | Mudanças de teto por passo |
-| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
-| B0 (última proposta) | 48,90 ± 0,44 | 94,9 % | 10,0 % | 0,39 | 0,42 | 0,02 |
-| B1 = B2 = B3 (RDL-N1) | 67,05 ± 0,21 | 0,0 % | 38,6 % | 1,00 | 1,00 | 1,71 |
-| **RDL-N2, semente 101 (selecionada)** | **69,10 ± 0,86** | 1,9 % | 33,8 % | 1,00 | 0,84 | 0,80 |
-| RDL-N2, semente 102 | 67,41 ± 0,67 | 0,3 % | 32,5 % | 1,00 | 0,79 | 1,01 |
-| RDL-N2, semente 103 (excluída) | 63,14 ± 0,73 | 29,4 % | 66,4 % | 0,94 | 1,00 | 0,44 |
+**Como ler.** Um episódio tem 96 janelas de decisão. Em cada janela, a recompensa vai de 0 a no máximo 0,9 (fórmula no [docs/01](01_arquitetura_e_modelagem.md) §4), então um episódio soma no máximo 86,4. A referência é a RDL-N1, a regra que a RDL-N2 tenta superar e que assume quando a RDL-N2 não decide. O desvio-padrão diz quanto o resultado muda de um episódio de teste para outro: quanto menor, mais previsível a política.
+
+**Tabela 1 — Quem ganhou** (ordenada pela recompensa; maior é melhor)
+
+| | Política | Recompensa média por episódio | Diferença para a RDL-N1 | Desvio-padrão entre os 20 episódios | Situação |
+| :-: | :-- | --: | --: | --: | :-- |
+| 1 | **RDL-N2, semente 101** | **69,10** | **+2,05 (+3,1 %)** | 0,86 | **selecionada**: é o modelo em uso |
+| 2 | RDL-N2, semente 102 | 67,41 | +0,36 (+0,5 %) | 0,67 | elegível, mas com recompensa menor que a 101 |
+| 3 | RDL-N1 (B1 = B2 = B3) | 67,05 | referência | 0,21 | a reserva da RDL-N2 |
+| 4 | RDL-N2, semente 103 | 63,14 | −3,91 (−5,8 %) | 0,73 | excluída: viola o SLA crítico acima do limite |
+| 5 | B0 (sem coordenação: vale a última proposta) | 48,90 | −18,15 (−27,1 %) | 0,44 | — |
+
+**Tabela 2 — Como cada uma chega lá** (mesma ordem)
+
+| Política | Janelas com o SLA crítico violado (menor é melhor; limite 5 %) | PRBs ativos (menor economiza mais) | Demanda da fatia crítica atendida | Demanda da fatia eMBB atendida | Mudanças de teto por janela (menor é mais estável) |
+| :-- | --: | --: | --: | --: | --: |
+| **RDL-N2, semente 101** | 1,9 % | 33,8 % | 99,8 % | 84,1 % | 0,80 |
+| RDL-N2, semente 102 | 0,3 % | 32,5 % | 100,0 % | 79,3 % | 1,01 |
+| RDL-N1 (B1 = B2 = B3) | 0,0 % | 38,6 % | 100,0 % | 100,0 % | 1,71 |
+| RDL-N2, semente 103 | **29,4 %** | 66,4 % | 94,1 % | 100,0 % | 0,44 |
+| B0 | **94,9 %** | 10,0 % | 39,1 % | 41,5 % | 0,02 |
 
 Leitura:
 
 1. **A RDL-N1 já é quase ótima neste ambiente.** A proposta do RANSlicer atende a demanda com margem pequena, e o TVS a escolhe sempre: nenhuma violação, mas também nenhuma economia. B1 (FIFO), B2 (prioridade estática) e B3 coincidem, porque a proposta de maior prioridade é sempre a mesma.
-2. **A semente selecionada troca um pouco de SLA por menos PRBs e menos mudanças.** Ela usa 4,8 pontos percentuais a menos de PRBs ativos e muda o teto menos da metade das vezes. O custo é a fatia eMBB (satisfação 0,84) e violação do SLA crítico em 1,9 % dos passos, dentro do limite de 5 % do CMDP.
+2. **A semente selecionada troca um pouco de SLA por menos PRBs e menos mudanças.** Ela usa 4,8 pontos percentuais a menos de PRBs ativos e muda o teto menos da metade das vezes. O custo é a fatia eMBB (84,1 % da demanda atendida, contra 100 % na RDL-N1) e violação do SLA crítico em 1,9 % dos passos, dentro do limite de 5 % do CMDP.
 3. **Uma de três sementes não serve.** A 103 viola o SLA crítico em 29 % dos passos. Por isso a escolha do modelo segue um critério fixado antes (§3), e a reserva para a RDL-N1 fica sempre ligada.
 
 ## 2. Desenho do treino
@@ -48,11 +62,11 @@ O critério está em `cardl/marl/select.py` e foi fixado no código antes da exe
 
 Resultado (`experiments/training_20261214/selection.json`, copiado em `experiments/training/selection.json`, que é o arquivo que o motor lê por `CARDL_SELECTION`):
 
-| Semente | Recompensa média (validação) | Violação do SLA crítico | Satisfação eMBB | Situação |
-| :-: | :-: | :-: | :-: | :-- |
-| 101 | 69,23 | 1,77 % | 0,861 | **selecionada** |
-| 102 | 67,86 | 0,42 % | 0,834 | elegível |
-| 103 | 63,57 | 26,15 % | 1,000 | excluída: violação acima do limite |
+| Semente | Janelas com o SLA crítico violado (limite 5 %) | Elegível? | Recompensa média na validação (maior vence) | Demanda eMBB atendida | Resultado |
+| :-: | --: | :-: | --: | --: | :-- |
+| 101 | 1,77 % | sim | **69,23** | 86,1 % | **selecionada** |
+| 102 | 0,42 % | sim | 67,86 | 83,4 % | elegível, perdeu na recompensa |
+| 103 | **26,15 %** | não | 63,57 | 100,0 % | excluída: violação acima do limite |
 
 ## 4. Determinismo e reserva
 
@@ -66,13 +80,15 @@ O primeiro treino usou o mesmo desenho, com o armazenamento em memória que a Fa
 - de 158 a 283 s por semente;
 - checkpoints em `experiments/training/mappo_seed{101,102,103}/`, com sha256 `77f88301…` na semente 101.
 
-| Política (teste, 9001–9020) | Recompensa por episódio | Violação do SLA crítico | PRBs ativos | Satisfação crítica | Satisfação eMBB |
-| :-- | :-: | :-: | :-: | :-: | :-: |
-| B0 | 48,90 ± 0,44 | 94,9 % | 10,0 % | 0,39 | 0,42 |
-| B1 = B2 = B3 (RDL-N1) | 67,05 ± 0,21 | 0,0 % | 38,6 % | 1,00 | 1,00 |
-| RDL-N2 semente 101 | 68,19 ± 1,18 | 1,0 % | 34,3 % | 1,00 | 0,80 |
-| RDL-N2 semente 102 | 66,17 ± 1,31 | 1,5 % | 30,8 % | 1,00 | 0,68 |
-| RDL-N2 semente 103 | 62,72 ± 0,87 | 33,9 % | 65,8 % | 0,92 | 1,00 |
+Teste nas mesmas sementes 9001–9020, ordenado pela recompensa (maior é melhor); colunas como nas tabelas 1 e 2 da §1:
+
+| Política | Recompensa média por episódio | Diferença para a RDL-N1 | Desvio-padrão entre os 20 episódios | Janelas com o SLA crítico violado | PRBs ativos | Demanda crítica atendida | Demanda eMBB atendida |
+| :-- | --: | --: | --: | --: | --: | --: | --: |
+| RDL-N2, semente 101 | 68,19 | +1,14 (+1,7 %) | 1,18 | 1,0 % | 34,3 % | 99,9 % | 79,8 % |
+| RDL-N1 (B1 = B2 = B3) | 67,05 | referência | 0,21 | 0,0 % | 38,6 % | 100,0 % | 100,0 % |
+| RDL-N2, semente 102 | 66,17 | −0,88 (−1,3 %) | 1,31 | 1,5 % | 30,8 % | 99,8 % | 68,1 % |
+| RDL-N2, semente 103 | 62,72 | −4,33 (−6,5 %) | 0,87 | **33,9 %** | 65,8 % | 92,3 % | 100,0 % |
+| B0 | 48,90 | −18,15 (−27,1 %) | 0,44 | **94,9 %** | 10,0 % | 39,1 % | 41,5 % |
 
 A seleção pelo critério da §3 deu o mesmo resultado do retreino: 101 selecionada, 102 elegível, 103 excluída. O retreino de 2026-12-14 foi necessário porque a Fase 1 tornou o SDL do RIC obrigatório e removeu o armazenamento em memória (commit `0fb61695`).
 
