@@ -49,6 +49,7 @@ class DecisionRecord:
     family: Optional[str] = None     # família do conflito (cardl/families.py)
     policy_sha256: Optional[str] = None   # checkpoint da política da família que decidiu
     action: Optional[int] = None          # ação escolhida (HOLD_ACTIONS) pela política da família
+    sides: List[List[str]] = field(default_factory=list)   # exploração: ids das candidatas de cada lado
 
 
 class CARDLReasoning(Reasoning):
@@ -155,25 +156,31 @@ class CARDLReasoning(Reasoning):
 
     # ---------------------------------------------------------------- exploração (coleta de dados)
     def enable_exploration(self, epsilon: float, seed: int = 0) -> None:
-        """Rodada de exploração (docs/07 §8): nas famílias B, C, D, E e M com duas candidatas, com probabilidade
-        ``epsilon`` a decisão é uma ação admissível sorteada (manter as duas, segurar a primeira ou a segunda; no
-        direto, uma das duas); senão, a da RDL-N1. A probabilidade da ação tomada vai ao registro (``propensity``),
-        para o treino corrigir o viés da coleta. Só para coleta de dados, nunca para avaliação."""
+        """Rodada de exploração (docs/07 §8): nas famílias B, C, D, E e M com dois lados, com probabilidade
+        ``epsilon`` a decisão é uma ação admissível sorteada (manter os dois lados, segurar o primeiro ou o segundo;
+        no direto, um dos dois); senão, a da RDL-N1. Um lado é uma candidata ou, com mais de duas, o grupo de
+        candidatas do mesmo (parâmetro, xApp) (``candidate_sides``). A probabilidade da ação tomada vai ao registro
+        (``propensity``), com os lados (``sides``), para o treino corrigir o viés da coleta. Quando a RDL-N1 mantém
+        só parte de um lado, a escolha dela não é uma das ações e o sorteio é uniforme. Só para coleta de dados,
+        nunca para avaliação."""
         self.explore_epsilon = float(epsilon)
         self.explore_rng = np.random.default_rng(seed)
 
     def _resolve_by_exploration(self, conflict: ConflictEvent):
-        from cardl.families import B, C, D, E, M
+        from cardl.families import B, C, D, E, M, candidate_sides
         from cardl.marl.env_familias import action_mask, order_actions
-        if self._family not in (B, C, D, E, M) or len(conflict.involved_xapps) != 2:
+        if self._family not in (B, C, D, E, M):
             return None, None
         candidates = order_actions(list(conflict.involved_xapps))
+        sides = candidate_sides(candidates)
+        if sides is None:
+            return None, None
         direct = len({a.parameter for a in candidates}) == 1 and len({a.node_id for a in candidates}) == 1
         mask = action_mask(direct)
         n1 = super().resolve(conflict)
         kept_ids = {a.action_id for a in n1.winning_actions}
         n1_choice = next((a for a, k in HOLD_ACTIONS.items()
-                          if {candidates[i].action_id for i in k} == kept_ids and mask[a] > 0), None)
+                          if {c.action_id for i in k for c in sides[i]} == kept_ids and mask[a] > 0), None)
         admissible = [a for a in range(len(mask)) if mask[a] > 0]
         eps = self.explore_epsilon
         if n1_choice is None:                     # RDL-N1 fora das ações admissíveis: sorteio uniforme
@@ -184,10 +191,11 @@ class CARDLReasoning(Reasoning):
         record = DecisionRecord("EXPLORACAO", reason=f"exploração ε={eps:g}", confidence=probs[choice],
                                 probabilities=[float(probs.get(a, 0.0)) for a in range(len(mask))], family=self._family)
         record.action = choice
+        record.sides = [[c.action_id for c in side] for side in sides]
         if choice == n1_choice:
             record.source = "EXPLORACAO_N1"
             return n1, record
-        kept = [candidates[i] for i in HOLD_ACTIONS[choice]]
+        kept = [c for i in HOLD_ACTIONS[choice] for c in sides[i]]
         return ResolutionAction(conflict_id=conflict.conflict_id, strategy_used=ResolutionStrategy.MARL_AGENT,
                                 winning_actions=kept, modified_value=kept[0].value if len(kept) == 1 else None,
                                 confidence=probs[choice], validation_level=0), record

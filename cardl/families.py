@@ -44,6 +44,20 @@ DESCRIPTION = {
 KEEP_BOTH, HOLD_FIRST, HOLD_SECOND, HOLD_BOTH = 0, 1, 2, 3
 HOLD_ACTIONS = {KEEP_BOTH: (0, 1), HOLD_FIRST: (1,), HOLD_SECOND: (0,), HOLD_BOTH: ()}
 
+
+def candidate_sides(candidates: list) -> Optional[list]:
+    """Os dois lados de um conflito: candidatas agrupadas por (parâmetro, xApp), na ordem dada.
+
+    Com duas candidatas, cada uma é um lado. Com mais, o conflito só tem dois lados quando as candidatas formam
+    exatamente dois grupos (por exemplo, a CCO com duas potências contra vários handovers do Traffic Steering, no
+    S4); segurar um lado segura todas as candidatas dele. Com três grupos ou mais, devolve ``None``.
+    """
+    groups: Dict[tuple, list] = {}
+    for c in candidates:
+        groups.setdefault((c.parameter, c.xapp_id), []).append(c)
+    sides = list(groups.values())
+    return sides if len(sides) == 2 else None
+
 _ENERGY_MOBILITY = {"CELL_STATE", "TX_POWER", "HANDOVER"}
 _CELL_RESOURCES = {"PRB_QUOTA", "TX_POWER", "SCHEDULER_WEIGHT"}
 _DIRECT_E = {"TX_POWER", "SCHEDULER_WEIGHT", "A3_OFFSET", "CELL_STATE"}

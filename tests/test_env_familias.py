@@ -179,3 +179,35 @@ def test_train_familias_end_to_end(tmp_path):
     e = sel["families"]["E"]
     assert e["contexts"] == 30 and e["train"] + e["valid"] == 30 and len(e["candidates"]) == 1
     assert (out / "E" / "mappo_seed1" / "training_manifest.json").exists()
+
+
+def test_exploration_with_two_sides_of_several_candidates():
+    """S4: a CCO com duas potências contra vários handovers do TS (INTER_CELL, família D) tem dois lados; a
+    exploração sorteia entre manter os dois lados e segurar um deles inteiro, e registra os lados."""
+    from cardl.families import D, candidate_sides
+    cco = [XAppAction(xapp_id="cco", node_id=f"gnb_{g}", parameter="TX_POWER", value=10.0, priority=75)
+           for g in (0, 1)]
+    ts = [XAppAction(xapp_id="traffic_steering", node_id="gnb_0", parameter="HANDOVER", value=1.0, priority=80,
+                     ue_id=u) for u in (3, 7, 9)]
+    assert [len(s) for s in candidate_sides(ef.order_actions(cco + ts))] == [2, 3]
+    conflict = ConflictEvent(ConflictType.INTER_CELL, ConflictSeverity.MEDIUM, cco + ts)
+    engine = HierarchicalReasoning(novo_sdl())
+    engine.complexity_threshold = 0.5
+    engine.enable_exploration(1.0, seed=5)                        # ε = 1: uniforme entre as três admissíveis
+    kept_sets = set()
+    for _ in range(40):
+        res = engine.resolve(conflict)
+        t = engine.trace_last()
+        assert t["family"] == D and t["source"].startswith("EXPLORACAO")
+        assert abs(t["propensity"] - 1 / 3) < 1e-9 and [len(s) for s in t["explore_sides"]] == [2, 3]
+        kept_sets.add(frozenset(a.xapp_id for a in res.winning_actions))
+    assert kept_sets == {frozenset({"cco", "traffic_steering"}), frozenset({"cco"}), frozenset({"traffic_steering"})}
+
+
+def test_candidate_sides_needs_exactly_two_groups():
+    from cardl.families import candidate_sides
+    a = XAppAction(xapp_id="cco", node_id="gnb_0", parameter="TX_POWER", value=10.0, priority=75)
+    b = XAppAction(xapp_id="energysaver_greenran", node_id="gnb_0", parameter="TX_POWER", value=4.0, priority=70)
+    c = XAppAction(xapp_id="traffic_steering", node_id="gnb_0", parameter="HANDOVER", value=1.0, priority=80)
+    assert [len(s) for s in candidate_sides([a, b])] == [1, 1]
+    assert candidate_sides([a, b, c]) is None                     # três grupos: fica com a RDL-N1
