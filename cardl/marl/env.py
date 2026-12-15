@@ -28,6 +28,8 @@ validação pré-registrada com E2 real no NORI.
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+import os
+
 import numpy as np
 
 from cardl.marl.calibration import CapCurve, load_curve
@@ -198,9 +200,10 @@ def _default_safety_guard():
         return _GUARD
     from src.conflict_types import XAppAction
     from src.core.refinement import Refinement
-    from src.infrastructure.memory_module import MemoryModule
+    from src.infrastructure.sdl_repository import SdlRepository
 
-    guard = Refinement(MemoryModule())
+    # SDL do RIC (DBaaS), obrigatório desde a Fase 1 0fb61695; sem DBAAS_SERVICE_HOST, SdlIndisponivel
+    guard = Refinement(SdlRepository(namespace=os.getenv("CARDL_SDL_NAMESPACE", "cardl-treino")))
 
     def check(agent: int, proposal: Proposal) -> bool:
         action = XAppAction(xapp_id=proposal.xapp_id, node_id=f"slice_{agent}", parameter="PRB_QUOTA",

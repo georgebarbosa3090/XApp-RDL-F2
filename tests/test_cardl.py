@@ -6,7 +6,9 @@ import numpy as np
 import pytest
 
 from src.conflict_types import ConflictEvent, ConflictSeverity, ConflictType, ResolutionStrategy, XAppAction
-from src.infrastructure.memory_module import MemoryModule
+from src.infrastructure.sdl_repository import SdlRepository
+
+from tests.sdl_real import novo_sdl, registrar
 
 from cardl.engine import CARDLReasoning, build_cardl_xapp
 from cardl.marl.baselines import BASELINES
@@ -76,8 +78,8 @@ def checkpoint(tmp_path_factory):
 def test_without_checkpoint_behaves_like_phase1():
     from src.core.reasoning import Reasoning
     conflict = _conflict()
-    expected = Reasoning(MemoryModule()).resolve(conflict)
-    engine = CARDLReasoning(MemoryModule())
+    expected = Reasoning(novo_sdl()).resolve(conflict)
+    engine = CARDLReasoning(novo_sdl())
     got = engine.resolve(conflict)
     assert [a.action_id for a in got.winning_actions] == [a.action_id for a in expected.winning_actions]
     assert engine.last_decision.source == "H_RDL" and engine.last_decision.reason == "sem checkpoint"
@@ -86,12 +88,12 @@ def test_without_checkpoint_behaves_like_phase1():
 def test_checkpoint_sha256_is_enforced(checkpoint):
     path, _ = checkpoint
     with pytest.raises(ValueError):
-        CARDLReasoning(MemoryModule(), checkpoint_path=path, expected_sha256="0" * 64)
+        CARDLReasoning(novo_sdl(), checkpoint_path=path, expected_sha256="0" * 64)
 
 
 def test_mappo_decides_prb_conflicts_with_confidence_floor_and_fallback(checkpoint):
     path, digest = checkpoint
-    engine = CARDLReasoning(MemoryModule(), checkpoint_path=path, expected_sha256=digest, min_confidence=0.0,
+    engine = CARDLReasoning(novo_sdl(), checkpoint_path=path, expected_sha256=digest, min_confidence=0.0,
                             time_budget_ms=10_000)   # este teste não é sobre tempo (ver test_time_budget_forces_fallback)
     resolution = engine.resolve(_conflict())
     if engine.last_decision.source == "MAPPO":
@@ -100,14 +102,14 @@ def test_mappo_decides_prb_conflicts_with_confidence_floor_and_fallback(checkpoi
     else:
         assert engine.last_decision.reason == "MAPPO escolheu no-op"
 
-    strict = CARDLReasoning(MemoryModule(), checkpoint_path=path, expected_sha256=digest, min_confidence=1.01)
+    strict = CARDLReasoning(novo_sdl(), checkpoint_path=path, expected_sha256=digest, min_confidence=1.01)
     strict.resolve(_conflict())
     assert strict.last_decision.source == "H_RDL"
 
 
 def test_out_of_scope_conflicts_go_to_phase1(checkpoint):
     path, digest = checkpoint
-    engine = CARDLReasoning(MemoryModule(), checkpoint_path=path, expected_sha256=digest, min_confidence=0.0)
+    engine = CARDLReasoning(novo_sdl(), checkpoint_path=path, expected_sha256=digest, min_confidence=0.0)
     power = ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, [
         XAppAction(xapp_id="xslice", node_id="gnb_0", parameter="TX_POWER", value=40.0, priority=90),
         XAppAction(xapp_id="energy_saving", node_id="gnb_0", parameter="TX_POWER", value=10.0, priority=65)])
@@ -117,7 +119,7 @@ def test_out_of_scope_conflicts_go_to_phase1(checkpoint):
 
 def test_time_budget_forces_fallback(checkpoint):
     path, digest = checkpoint
-    engine = CARDLReasoning(MemoryModule(), checkpoint_path=path, expected_sha256=digest,
+    engine = CARDLReasoning(novo_sdl(), checkpoint_path=path, expected_sha256=digest,
                             min_confidence=0.0, time_budget_ms=0.0)
     engine.resolve(_conflict())
     assert engine.last_decision.source == "H_RDL"
@@ -177,7 +179,7 @@ def test_engine_uses_selection_file(tmp_path, monkeypatch):
 def test_reserve_gate_latency_within_budget(checkpoint):
     """Gate de reserva: com o orçamento padrão (20 ms), as decisões cabem nele ou recaem na RDL-N1; nunca falta decisão."""
     path, digest = checkpoint
-    engine = CARDLReasoning(MemoryModule(), checkpoint_path=path, expected_sha256=digest, min_confidence=0.0)
+    engine = CARDLReasoning(novo_sdl(), checkpoint_path=path, expected_sha256=digest, min_confidence=0.0)
     sources = []
     for _ in range(50):
         resolution = engine.resolve(_conflict())
