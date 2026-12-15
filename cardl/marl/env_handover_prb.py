@@ -1,5 +1,5 @@
 """
-Ambiente da família C (docs/17): conflito indireto handover × teto de PRB no mesmo gNB.
+Ambiente da família C (docs/07): conflito indireto handover × teto de PRB no mesmo gNB.
 
 Em cada passo há um conflito: o Traffic Steering (ou o Load Balancer) pede o handover de um UE da célula de
 origem para a vizinha, e outra xApp pede um novo teto de PRB na célula de origem. A RDL-N1 (EEVS) mantém as
@@ -16,7 +16,7 @@ Resposta da RAN (``ResponseModel``, calibrável com os registros da malha fechad
 - handover aplicado: perda de conexão com probabilidade logística na diferença de RSRP; sem perda, a satisfação
   do UE passa a ``sat_after_ho`` (mediana observada depois do handover, por faixa de carga do destino; sem
   calibração, fica igual à de antes);
-- teto aplicado: a satisfação da célula de origem segue a curva teto de PRB → vazão medida no NORI (docs/15);
+- teto aplicado: a satisfação da célula de origem segue a curva teto de PRB → vazão medida no NORI (docs/05);
 - as duas aplicadas: termo de interação ``interaction`` somado à satisfação da célula (0 sem calibração).
 
 Recompensa: satisfação do UE e da célula, menos o custo de cada controle aplicado. Custo do CMDP: perda de

@@ -1,9 +1,9 @@
 """
-Famílias de conflito da RDL-N2 (docs/17) e registro de políticas por família.
+Famílias de conflito da RDL-N2 (docs/07) e registro de políticas por família.
 
 Cada conflito é classificado pelo tipo (Fase 1: DIRECT, INDIRECT, INTER_CELL) e pelos parâmetros das ações:
 
-- ``A``: direto, só teto de PRB (o caso do ambiente calibrado do docs/15);
+- ``A``: direto, só teto de PRB (o caso do ambiente calibrado do docs/05);
 - ``B``: indireto ou entre células, recursos da célula: dois ou mais de teto de PRB, potência de TX e peso do
   escalonador (até 2026-11-22, só teto de PRB × potência);
 - ``C``: indireto, handover × teto de PRB;
@@ -17,7 +17,7 @@ Conflitos implícitos (``IMPLICIT``: o KPM contradiz a ação confirmada) têm u
 (nível 3); não pertencem a nenhuma família.
 
 Conflitos com uma xApp de teste de segurança (Rogue) ou com um evento agendado do cenário (``fault_injector``)
-não pertencem a nenhuma família (comparativo das xApps originais e próprias, seção 4.7; docs/17 §1): ficam com a
+não pertencem a nenhuma família (comparativo das xApps originais e próprias, seção 4.7; docs/07 §1): ficam com a
 RDL-N1 e fora das contagens e do dataset das famílias.
 
 Nas famílias B, C e D a política escolhe que ações manter (``HOLD_ACTIONS``): manter todas, segurar uma ou
@@ -122,7 +122,7 @@ class FamilyRegistry:
     def register(self, policy: FamilyPolicy) -> None:
         if policy.family not in FAMILIES or policy.family in (A, P):  # B, C, D, E e M aceitam política
             raise ValueError(f"família {policy.family!r} não aceita política por registro (A usa o checkpoint "
-                             "selecionado do docs/15; P fica com a proteção da Fase 1)")
+                             "selecionado do docs/05; P fica com a proteção da Fase 1)")
         self.policies[policy.family] = policy
 
     def get(self, family: Optional[str]) -> Optional[FamilyPolicy]:

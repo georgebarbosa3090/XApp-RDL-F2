@@ -117,7 +117,7 @@ def mappo_policy(agent: MAPPO) -> Callable[[CalibratedSliceEnv], List[int]]:
 
 
 def set_determinism(seed: int) -> None:
-    """Treino reprodutível na CPU (docs/15 §3, item 4): sementes, um thread e algoritmos reprodutíveis."""
+    """Treino reprodutível na CPU (docs/05 §3, item 4): sementes, um thread e algoritmos reprodutíveis."""
     import random
     import torch
     random.seed(seed)
