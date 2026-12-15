@@ -176,3 +176,49 @@ Melhoria sugerida pelo autor (relatório "TS, AD e QP" e docs/20 §7 da Fase 1, 
 - **Por que:** o MAPPO aprende a aceitar ou segurar o handover pelo resultado medido (recompensa e custo do CMDP), e a previsão do QP passa a ser uma evidência a mais, não a decisão. Os erros do QP podem ser corrigidos pela recompensa sem que a RDL-N2 treine o QP.
 - **Dados antigos:** `extrair_transicoes.py --anotacoes-qp` junta a previsão recalculada pela Fase 1 (`qp_ue.py anotar`) às propostas sem `qp`; o arquivo e o sha256 vão ao `manifesto.json`. Na semente 16915 do `cl_s9s15`, os 52 conflitos da família D passaram a ter a previsão na observação.
 - **Compatibilidade:** a observação passa de `OBS_DIM_SEM_QP` para `OBS_DIM` (+4). Uma seleção treinada antes (dimensão antiga no `selection.json`) continua carregando: `make_observe` corta a observação para a dimensão da política.
+
+## 10. Levantamento da exploração e nova coleta N12X (2026-12-15)
+
+**Decisão do autor:** o MAPPO deve passar a tratar os conflitos das outras famílias. O caminho tem três passos: refazer a coleta N12X; depois da campanha cl_pr11 da Fase 1, treinar as famílias com esses dados, corrigindo o viés pela probabilidade registrada; por fim, abrir um novo pré-registro (12) com um braço em que a RDL-N2 decide essas famílias. A cl_pr11 segue como foi registrada: nela, a RDL-N2 só decide disputa direta de teto de PRB.
+
+### 10.1 O que a primeira coleta deu
+
+Foram 34 execuções `aq_ex_*_N12X_completo_seed1682x` (S2, S4, S5, S9, S11, S13, S15; 2026-11-30). Delas, 30 terminaram com `SUCCESS` e 4 com `FAILED` (S13, sementes 16822 a 16825). As contagens abaixo usam só as bem-sucedidas, a partir das resoluções da RDL-N2 em `raw/closed_loop_log.jsonl`.
+
+<table>
+<thead>
+<tr><th rowspan="2">Família</th><th rowspan="2">Cenário</th><th rowspan="2">Conflitos na RDL-N2</th><th colspan="2">Sorteados</th><th rowspan="2">Não sorteados</th></tr>
+<tr><th>total</th><th>fora da escolha da RDL-N1</th></tr>
+</thead>
+<tbody>
+<tr><td>C</td><td>S2</td><td align="right">29</td><td align="right">29</td><td align="right">9</td><td align="right">0</td></tr>
+<tr><td>D</td><td>S4</td><td align="right">745</td><td align="right">382</td><td align="right">120</td><td align="right">363</td></tr>
+<tr><td>E</td><td>S4</td><td align="right">38</td><td align="right">38</td><td align="right">13</td><td align="right">0</td></tr>
+<tr><td>M</td><td>S5</td><td align="right">38</td><td align="right">37</td><td align="right">14</td><td align="right">1</td></tr>
+<tr><td>B</td><td>—</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td></tr>
+</tbody>
+</table>
+
+"Fora da escolha da RDL-N1" conta os sorteios cuja ação difere da que a RDL-N1 tomaria (origem `EXPLORACAO`; a origem `EXPLORACAO_N1` é o sorteio que coincidiu com ela). É esse dado que mostra o efeito da ação alternativa.
+
+Leitura:
+
+- **Pouco contrafactual.** Fora da família D, cada família tem de 9 a 14 sorteios fora da escolha da RDL-N1, e cada uma aparece num único cenário. Isso não basta para uma política que dependa do contexto.
+- **Metade da família D ficou de fora.** Os 363 conflitos não sorteados são `INTER_CELL` entre a CCO (uma ou duas potências) e de 2 a 14 handovers do Traffic Steering. A exploração só aceitava duas candidatas.
+- **Proveniência.** As 34 execuções gravam a Fase 2 no commit `ab1eaedf` (árvore limpa), que não existe no GitHub nem no clone do WSL. A Fase 1 (`1c30374c`) existe. Os dados continuam legíveis, porque a probabilidade de cada sorteio está no registro, mas o código da coleta não pode ser auditado.
+
+Por isso a coleta será refeita antes do treino.
+
+### 10.2 O que muda para a nova coleta
+
+- **Dois lados com várias candidatas** (`cardl/families.py`, `candidate_sides`): as candidatas são agrupadas por (parâmetro, xApp). Com exatamente dois grupos, cada grupo é um lado, e as ações de sempre (manter os dois lados, segurar o primeiro, segurar o segundo) valem sobre os lados inteiros. No S4, a CCO fica de um lado e os handovers do TS do outro. Com três grupos ou mais, o conflito fica com a RDL-N1. O registro ganha `explore_sides`, com os ids de cada lado.
+- **Escolha da RDL-N1 fora das ações:** quando a RDL-N1 mantém só parte de um lado (por exemplo, alguns handovers), a escolha dela não é uma das ações, e o sorteio é uniforme entre as admissíveis. A probabilidade registrada continua correta.
+- **Código auditável** (Fase 1, `scripts/closed_loop/orchestrator.py`): o N12X recusa a execução se a árvore da Fase 2 tiver alterações ou se o commit não estiver num ramo remoto. O cabeçalho do registro grava `f2_git_published` em todos os braços hierárquicos.
+
+### 10.3 Protocolo proposto
+
+- **Quando:** depois do fim da cl_pr11, com as duas fases em commits publicados e o WSL atualizado.
+- **Braço:** N12X, ε = 0,5, com a semente da exploração igual à da execução. O N12X só coleta dados e nunca entra em comparação de braços.
+- **Cenários:** os que geraram conflitos das famílias na primeira coleta: S2 (C), S4 (D e E) e S5 (M). Os demais (S9, S11, S13, S15) não geraram conflito de família na RDL-N2 e ficam de fora.
+- **Sementes:** novas, disjuntas das campanhas registradas. O número fica para o autor decidir com estas taxas da primeira coleta, em sorteios fora da escolha da RDL-N1 por semente: C 1,8; E 2,6; M 2,8; D cerca de 24 com duas candidatas, mais a parte `INTER_CELL` que agora entra. Para chegar a cerca de 100 sorteios fora da RDL-N1 por família seriam cerca de 55 sementes do S2, 40 do S4 e 35 do S5. O S4 leva de 3 a 4,5 h por execução nesta máquina.
+- **Depois:** treino por família com correção pela probabilidade registrada; seleção pelo critério de sempre (uma política só é ligada se superar a RDL-N1 sem passar do limite de custo; senão, a família fica com a RDL-N1); e o pré-registro 12, escrito antes de olhar a avaliação.
