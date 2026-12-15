@@ -1,6 +1,6 @@
 # 04 — Plano de publicações (2026–2028)
 
-Plano de artigos do projeto. Nenhum resultado citado aqui está pronto para publicação: as afirmações C1–C6 seguem `NOT_VERIFIED` ([`specs/claims.yaml`](../specs/claims.yaml)), e os números de cada artigo virão das campanhas pré-registradas da Fase 1 (pré-registro 11, em execução). O mapa de artigos para o SBRC 2027 foi conferido na Fase 1: [docs/24](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/24_conferencia_mapa_sbrc2027.md). Ali estão a data, os prazos e as correções de atribuição de trabalhos relacionados.
+Plano de artigos do projeto. Nenhum resultado citado aqui está pronto para publicação: as afirmações C1–C6 seguem `NOT_VERIFIED` ([`specs/claims.yaml`](../specs/claims.yaml)), e os números de cada artigo virão das campanhas pré-registradas da Fase 1 (pré-registro 11, em execução). O mapa de artigos para o SBRC 2027 foi conferido na Fase 1: [docs/07, Parte A](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/07_certificacao_e_achados.md). Ali estão a data, os prazos e as correções de atribuição de trabalhos relacionados.
 
 ## 1. Artigos
 

@@ -7,7 +7,7 @@
 **Correção (2026-11-21, depois do "Comparativo xApps originais e próprias"):**
 - **Uma só xApp original.** Onde este documento fala em "xApps originais", leia no singular. Na malha fechada roda uma única xApp original de terceiros, o Traffic Steering do O-RAN SC (`ric-app-ts`, commit `beb44e0`), com a lógica de decisão sem alteração, adaptador E2 e AD e QP emulados. As demais são próprias ou derivadas.
 - **Famílias sem a original.** As famílias com participação da original são as que têm handover (C, D e P). As famílias A e B só têm xApps próprias, e o texto dos artigos precisa dizer isso.
-- **Dados antigos.** As rodadas contadas abaixo usam as xApps de antes das correções da Fase 1 (docs/12 da Fase 1, §10.16):
+- **Dados antigos.** As rodadas contadas abaixo usam as xApps de antes das correções da Fase 1 (docs/08 da Fase 1, §10.16):
   - o xSlice derivado oscilava e parava de propor depois de uma recusa (hoje é a qSlice; até 2026-11-22, URLLC Slice Guard);
   - a EnergySaver subia a potência de 4 para 30 dBm ao "reduzir";
   - o Beamformer era inerte.
@@ -28,7 +28,7 @@ Descrição: cada linha agrupa as resoluções pelo tipo de conflito e pelos par
 
 **Consequência para o desenho.** Nas famílias B, C e D, o EEVS manteve as duas ações em 57 de 58 conflitos indiretos. Copiar a RDL-N1 não acrescenta nada; a decisão que uma política aprendida pode melhorar é outra: **segurar uma das ações** (ou as duas) quando a combinação piora a rede, por exemplo baixar a potência no mesmo momento em que um handover traz UEs para a célula. A família A é a única em que a escolha é "qual vence".
 
-Também fica registrado o caso da P3 do S5 (docs/12 da Fase 1, §10.15): o vaivém de um UE pedido pela mesma xApp não é conflito entre xApps; quem o conteve foi o limite de frequência do Safety Guard. Esse caso está fora do escopo de qualquer política de conflito.
+Também fica registrado o caso da P3 do S5 (docs/08 da Fase 1, §10.15): o vaivém de um UE pedido pela mesma xApp não é conflito entre xApps; quem o conteve foi o limite de frequência do Safety Guard. Esse caso está fora do escopo de qualquer política de conflito.
 
 ## 2. Desenho proposto
 
@@ -57,7 +57,7 @@ Cada família precisa de um modelo de resposta da RAN, como a curva teto de PRB 
 | B | vazão da célula em função do teto e da potência; uso de PRB | KPM antes e depois das ações em S1, S3, S6 e S12 (ns-3); a curva de PRB do NORI continua valendo para o teto |
 | C | vazão, SINR e conexão do UE depois do handover, em função da diferença de RSRP e da carga das duas células | KPM por UE nas janelas seguintes a cada handover em S2, S5, S11 e G1 (ns-3) |
 | D | cobertura e vazão com célula dormindo ou com potência reduzida | S13 e S15 (ns-3) |
-| todas | energia consumida | modelo já decidido na Fase 1 (docs/13 da Fase 1): 3GPP TR 38.864 V18.1.0 como principal e EARTH (Auer et al., 2011) como robustez, aplicados à ocupação medida no ns-3 (`scripts/certification/energy_model.py`, parâmetros conferidos por sha256). Conclusão sobre energia só vale se o sinal for o mesmo nos dois modelos (H13.3 da Fase 1) |
+| todas | energia consumida | modelo já decidido na Fase 1 (docs/10 da Fase 1, Parte A): 3GPP TR 38.864 V18.1.0 como principal e EARTH (Auer et al., 2011) como robustez, aplicados à ocupação medida no ns-3 (`scripts/certification/energy_model.py`, parâmetros conferidos por sha256). Conclusão sobre energia só vale se o sinal for o mesmo nos dois modelos (H13.3 da Fase 1) |
 
 Descrição: a calibração ajusta distribuições e curvas a partir das janelas registradas, e o ambiente sorteia a partir delas; não reproduz execuções.
 
@@ -75,7 +75,7 @@ Descrição: a calibração ajusta distribuições e curvas a partir das janelas
 
 ## 5. Decisões do autor
 
-- **Modelo de energia** (famílias B e D): resolvido pela Fase 1 (TR 38.864 e EARTH, docs/13 da Fase 1). Falta só integrar o ramo `modelo-energia-c17` da Fase 1 ao `malha-fechada`, para que as execuções em malha fechada gravem a ocupação usada pelo modelo; uma verificação anterior com `git merge-tree` não achou conflito, mas foi feita antes do commit `39bee5cc` e precisa ser refeita.
+- **Modelo de energia** (famílias B e D): resolvido pela Fase 1 (TR 38.864 e EARTH, docs/10 da Fase 1, Parte A). Falta só integrar o ramo `modelo-energia-c17` da Fase 1 ao `malha-fechada`, para que as execuções em malha fechada gravem a ocupação usada pelo modelo; uma verificação anterior com `git merge-tree` não achou conflito, mas foi feita antes do commit `39bee5cc` e precisa ser refeita.
 - **Ordem das famílias.** Recomendação: B primeiro (física por célula, a parte de PRB já tem curva medida no NORI), depois C (o conflito do S5) e por último D (só aparece em S13 e S15).
 - **Ping-pong (família P):** continuar só com a regra da RDL-N1, como proposto aqui, ou também levá-lo à RDL-N2.
 
@@ -171,7 +171,7 @@ Descrição: métricas de validação de `selection.json`; as 10 sementes de cad
 
 ## 9. Previsão do QP na observação (2026-11-26)
 
-Melhoria sugerida pelo autor (relatório "TS, AD e QP" e docs/20 §7 da Fase 1, alternativa 2). Cada handover do Traffic Steering chega à RDL-N2 com a previsão do QP que o TS usou (campo `qp` da proposta, levado pelo `context_features` da ação, como a marca do AD). A observação das famílias ganha quatro valores do handover entre as candidatas (`qp_flags`): previsão presente, ganho previsto (destino − origem), ganho pelo limite inferior conformal e incerteza (previsto − limite inferior), todos em fração da oferta do UE. Sem previsão (outras xApps, dados antigos sem anotação), zeros.
+Melhoria sugerida pelo autor (relatório "TS, AD e QP" e docs/08 §A.7 da Fase 1, alternativa 2). Cada handover do Traffic Steering chega à RDL-N2 com a previsão do QP que o TS usou (campo `qp` da proposta, levado pelo `context_features` da ação, como a marca do AD). A observação das famílias ganha quatro valores do handover entre as candidatas (`qp_flags`): previsão presente, ganho previsto (destino − origem), ganho pelo limite inferior conformal e incerteza (previsto − limite inferior), todos em fração da oferta do UE. Sem previsão (outras xApps, dados antigos sem anotação), zeros.
 
 - **Por que:** o MAPPO aprende a aceitar ou segurar o handover pelo resultado medido (recompensa e custo do CMDP), e a previsão do QP passa a ser uma evidência a mais, não a decisão. Os erros do QP podem ser corrigidos pela recompensa sem que a RDL-N2 treine o QP.
 - **Dados antigos:** `extrair_transicoes.py --anotacoes-qp` junta a previsão recalculada pela Fase 1 (`qp_ue.py anotar`) às propostas sem `qp`; o arquivo e o sha256 vão ao `manifesto.json`. Na semente 16915 do `cl_s9s15`, os 52 conflitos da família D passaram a ter a previsão na observação.
