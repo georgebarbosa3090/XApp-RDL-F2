@@ -1,11 +1,6 @@
-# Volume 08: Estado da Arte (2020–2026) sobre Governança, Detecção e Mitigação de Conflitos Multi-xApp em O-RAN
+# 08 — Estado da arte (2020–2026): conflitos entre xApps em O-RAN
 
-> **Aviso de saneamento (2026-11-10).** Este documento foi escrito quando o repositório guardava execuções sintéticas. Valores de desempenho, latência, energia ou SLA citados aqui **não têm evidência elegível**, e links para `docs/04`, `07`, `11`–`13`, `docs/auditoria/`, `docs/figures/fig_*`, `reports/figures/` e `experiments/results/` apontam para arquivos removidos (preservados no histórico do git). Ver [SANEAMENTO_20261110.md](SANEAMENTO_20261110.md).
-## Evidências para as Hipóteses do XApp-RDL-F1 (RDL-N1), Lacunas Científicas e Comparação Sistemática
-
-> **Portal da Documentação Oficial (xApp-RDL):**  
-> **Fase 1 (RDL-N1) & Fase 2 (RDL-N2) — 14 Volumes Canônicos:**  
-> **[01. Arquitetura](01_arquitetura_e_modelagem.md)** | **[02. Deploy & Simulação](02_guia_operacional_deploy_e_simulacao.md)** | **[03. Taxonomia & Cenários](03_taxonomia_de_conflitos_e_cenarios.md)** | **[04. Relatório Científico Mestre](04_relatorio_cientifico_mestre_rdl.md)** | **[05. Auditoria & Conformidade](05_auditoria_e_conformidade_oran.md)** | **[06. Roadmap 6G](06_roadmap_e_pesquisa_futura_6g.md)** | **[07. Resultados S0–S15](07_relatorio_resultados_simulacao_baselines_hrdl_cardl.md)** | **[08. Estado da Arte](08_estado_da_arte_governanca_conflitos_xapp_rdl_2020_2026.md)** | **[09. Protocolo Periódico](09_protocolo_execucao_simulacoes_validacao_periodico.md)** | **[10. Plano Melhorias](10_analise_profunda_e_plano_de_melhorias_estrategicas.md)** | **[11. FlowMonitor S0–S15](11_relatorio_experimental_ns3_flowmonitor_s0_s15.md)** | **[12. Demo F1 RDL-N1](12_relatorio_demonstracao_rica_closed_loop_fase1_hrdl.md)** | **[13. Demo F2 RDL-N2](13_relatorio_demonstracao_rica_closed_loop_fase2_cardl.md)** | **[14. Matriz Publicações](14_plano_editorial_estrategico_matriz_publicacoes_2026_2028.md)**
+> **Como ler.** Revisão feita em setembro de 2026. As hipóteses H1–H4 da seção 2 são as daquela época; as hipóteses em vigor estão nos pré-registros da Fase 1 (`docs/preregistros/`). Em 2026-12-15, a linha da RDL nas tabelas e as lacunas da seção 6 foram corrigidas para o que está implementado; os números de latência que estavam ali não vinham de execução e saíram. A parte sobre os outros trabalhos não mudou.
 
 ---
 
@@ -27,7 +22,7 @@ Este documento realiza uma revisão aprofundada da literatura entre 2020 e setem
 - **(H3) Overhead algorítmico sub-milissegundo** ($T_{\text{decision}} < 1,0\text{ ms}$);
 - **(H4) Otimização segura por Safe-MAPPO** com bloqueio por regra de ações inseguras ($\text{UnsafeApplied} \equiv 0$).
 
-São cobertos trabalhos seminais sobre O-RAN programável e controle fechado, coordenação multiagente, frameworks formais de *Conflict Mitigation*, teoria dos jogos / barganha, gerenciamento de conflito *QoS-aware*, *profiling* pré-deployment, grafos de conflito GNN, *Digital Twins*, escalonadores adaptativos, validação OTA em testbed OTIC, destilação de políticas (*xApp distillation*) e métodos AI-native / LLM de 2026. A revisão evidencia que a literatura converge para a necessidade de uma **camada explícita de governança entre xApps**, mas ainda apresenta fragmentação entre segurança por regra, baixa latência, conflitos temporais, interoperabilidade E2 e adaptação aprendida — nicho científico preenchido pela arquitetura RDL-N1 / RDL-N2.
+São cobertos trabalhos seminais sobre O-RAN programável e controle fechado, coordenação multiagente, frameworks formais de *Conflict Mitigation*, teoria dos jogos / barganha, gerenciamento de conflito *QoS-aware*, *profiling* pré-deployment, grafos de conflito GNN, *Digital Twins*, escalonadores adaptativos, validação OTA em testbed OTIC, destilação de políticas (*xApp distillation*) e métodos AI-native / LLM de 2026. A revisão evidencia que a literatura converge para a necessidade de uma **camada explícita de governança entre xApps**, mas ainda apresenta fragmentação entre segurança por regra, baixa latência, conflitos temporais, interoperabilidade E2 e adaptação aprendida — lacuna que a RDL-N1 e a RDL-N2 procuram preencher.
 
 ---
 
@@ -54,7 +49,7 @@ A fundamentação teórica e empírica do XApp-RDL-F1 estabelece as seguintes hi
 - **H3 — Sobrecarga Computacional:** O tempo algorítmico de decisão é estritamente sub-milissegundo ($T_{\text{decision}} < 1,0\text{ ms}$).
 - **H4 — Segurança Aprendida:** Safe-MAPPO produz ganho de utilidade mantendo a barreira por regra $\text{UnsafeApplied} \equiv 0$.
 
-O projeto posiciona a **RDL-N1** como uma camada intermediária de governança no Near-RT RIC: intercepta propostas concorrentes, detecta conflitos, arbitra ações por modelo matemático de regras fixas, aplica *Safety Guards* físicos e somente então emite controle via E2SM-RC Format 1. A fase **RDL-N2** acrescenta contexto topológico, grafos de conhecimento causais e aprendizado por reforço seguro (Safe-MAPPO).
+O projeto posiciona a **RDL-N1** como uma camada intermediária de governança no Near-RT RIC: intercepta propostas concorrentes, detecta conflitos, arbitra ações por modelo matemático de regras fixas, aplica *Safety Guards* físicos e somente então emite controle via E2SM-RC Format 1. A **RDL-N2** acrescenta uma política aprendida com restrição (MAPPO sobre um CMDP) para os conflitos de alta complexidade, com a RDL-N1 como reserva.
 
 ---
 
@@ -79,7 +74,7 @@ O projeto posiciona a **RDL-N1** como uma camada intermediária de governança n
 - **QACM (Wadud et al., 2024) [11]:** Otimização *QoS-aware* que maximiza o número de xApps que mantêm seus requisitos de serviço atendidos sob conflito.
 - **PACIFISTA (del Prever et al., 2025) [12]:** Avaliação preventiva de conflitos via *profiling* em sandbox, grafos hierárquicos e modelos estatísticos.
 - **Corici et al. (2024) [13]:** Demonstram que o isolamento individual de funções é insuficiente e propõem gerenciamento convergente no plano de controle 6G. Evidência para H2.
-- **Zolghadr et al. (2025) [14]:** Utilizam *GraphSAGE* (GNN) para reconstruir relações causais ocultas entre parâmetros de controle e KPIs. Antecedente direto da RDL-N2.
+- **Zolghadr et al. (2025) [14]:** Utilizam *GraphSAGE* (GNN) para reconstruir relações causais ocultas entre parâmetros de controle e KPIs. Relacionado à tabela parâmetro → KPIs da percepção da RDL-N1 (sem GNN).
 
 ### 3.5. 2025: NDT, Schedulers, Testbed OTA, Causalidade e Produção
 - **COMIX (Giannopoulos et al., 2025) [15]:** Combina CMF com *Network Digital Twin* (NDT) para avaliar ações concorrentes (potência vs eficiência energética) antes da aplicação física.
@@ -117,7 +112,7 @@ O projeto posiciona a **RDL-N1** como uma camada intermediária de governança n
 | **QACM** [11] | 2024 | Preservação de QoS multi-xApp | Otimização QoS-aware | Direto, indireto, implícito | Simulação | Parcial | Não central | Sustenta H1; RDL-N1 foca em tempo real estrito (< 1 ms). |
 | **Corici et al.** [13] | 2024 | Instabilidade no plano de controle | Framework convergente 6G | Multi-loop | Arquitetura | Parcial | Near-RT | Sustenta H2 e necessidade de governança centralizada. |
 | **PACIFISTA** [12] | 2024/25 | Predição de conflitos pré-deploy | Profiling + grafos + estatística | Direto, indireto, implícito | Colosseum | Parcial | Pre-deploy | Complementar: atua pré-deployment, RDL-N1 atua em runtime. |
-| **Zolghadr et al.** [14] | 2025 | Relações ocultas parâmetro-KPI | GraphSAGE (GNN) | Direto, indireto, implícito | WCNC / numérico | Não | Não central | Antecedente direto do módulo KG/GNN da RDL-N2. |
+| **Zolghadr et al.** [14] | 2025 | Relações ocultas parâmetro-KPI | GraphSAGE (GNN) | Direto, indireto, implícito | WCNC / numérico | Não | Não central | Relacionado ao grafo de conhecimento da RDL-N1; o projeto não usa GNN. |
 | **COMIX** [15] | 2025 | Throughput vs Energia / Potência | CMF + Network Digital Twin | Direto / indireto | Canal NR | Parcial | Avaliação prévia | Similar ao EEVS; RDL-N1 usa guard por regra mais leve. |
 | **Cinemre & Mahmoodi** [16] | 2025 | Escolha dinâmica entre xApps | Escalonador A2C | Indireto / contextual | Simulação | Não | Conceitual | Sustenta dependência de contexto da RDL-N2. |
 | **Sultana et al. (OTIC)** [17] | 2025 | CMF em testbed físico | Detecção + mitigação de regras | Indireto / priorização | OTIC OTA RF | Parcial | Runtime | Evidência externa forte para H2 (-78% variabilidade). |
@@ -128,7 +123,7 @@ O projeto posiciona a **RDL-N1** como uma camada intermediária de governança n
 | **Salmi et al.** [22] | 2026 | Coordenação AI-native + Intents | CME adaptativo + LLM Non-RT | Multi-xApp / rApp | Protótipo | Parcial | Near-RT | Direção futura para orquestração federada (Fase 3). |
 | **Kurtulan et al.** [23] | 2026 | Conflitos multi-xApp em 6G | Orquestrador ML-driven | Multi-xApp | Experimental | Parcial | Real-time | Valida orquestração inteligente em tempo real. |
 | **ORCA** [24] | 2026 | Conflitos sob incerteza | Agentes generativos + RAG | Implícito / desconhecido | INFOCOM | Parcial | Não focado | Raciocínio semântico sob incerteza. |
-| **XApp-RDL (F1/F2)** | **2026** | **Slicing, QoS, Energia, TS, Churn e Safety** | **Fase 1: regras e políticas (Nash/EEVS/Guards)<br>Fase 2: Cognitiva (GNN/Safe-MAPPO)** | **Direto, Indireto, Implícito e Temporal** | **ns-3.48 + 5G-LENA + NORI + OSC RIC** | **SIM (Guards Invariantes $\text{Unsafe} \equiv 0$)** | **$0,118\text{ ms}$ (F1)<br>$0,34\text{ ms}$ (F2)** | **Integra segurança por regra desacoplada, supressão de churn, baixa latência e conformidade E2 completa.** |
+| **XApp-RDL (F1/F2)** | **2026** | **Slicing, QoS, energia, Traffic Steering, ping-pong e ações inseguras** | **Fase 1: regras e políticas (TVS/EEVS, Safety Guard, grafo de conhecimento)<br>Fase 2: MAPPO com restrição (CMDP), com reserva para a Fase 1** | **Direto, indireto, entre células e temporal** | **ns-3.48 + 5G-LENA em malha fechada; bancada NORI com E2 real e Near-RT RIC do O-RAN SC** | **Sim: Safety Guard por proposta, antes do E2** | **a medir na campanha (pré-registro 11 da Fase 1)** | **Árbitro externo às xApps, com segurança por regra separada da política de decisão.** |
 
 ---
 
@@ -149,7 +144,7 @@ O projeto posiciona a **RDL-N1** como uma camada intermediária de governança n
 | ORIGAMI (2026) [21] | **Forte** | **Forte** | Média | Média |
 | Obiuwevwi et al. (2026) [25] | Baixa | Baixa | **Forte** | Baixa |
 | Safe RAN Slicing (2026) [26] | **Forte** | Média | Média | **Forte** |
-| **XApp-RDL (Proposta)** | **DIRETA** | **DIRETA** | **DIRETA** | **DIRETA** |
+| **XApp-RDL (proposta)** | alvo, a verificar | alvo, a verificar | alvo, a verificar | alvo, a verificar |
 
 ---
 
@@ -158,11 +153,11 @@ O projeto posiciona a **RDL-N1** como uma camada intermediária de governança n
 A análise crítica da literatura revela cinco lacunas fundamentais que justificam a concepção do XApp-RDL:
 
 1. **Lacuna 1 — Segurança por Regra Desacoplada da Política:**  
-   Modelos de RL, GNN e funções de utilidade podem convergir para ações subótimas ou instáveis durante transientes. A RDL-N1 introduz uma barreira invariante física desacoplada ($\text{UnsafeApplied} \equiv 0$), garantindo que comandos ilegais nunca cheguem à RAN, independentemente do algoritmo decisório.
+   Modelos de RL, GNN e funções de utilidade podem convergir para ações subótimas ou instáveis durante transientes. A RDL-N1 põe uma barreira por regra (Safety Guard), separada da política de decisão, que descarta ações fora dos limites físicos antes do E2, qualquer que seja o algoritmo que as escolheu. Na Fase 2, o que o MAPPO escolhe passa pela mesma barreira.
 2. **Lacuna 2 — Conflitos Temporais Tratados como Propriedade de Controle:**  
    A taxonomia clássica O-RAN foca em parâmetros estáticos (direto/indireto/implícito). A RDL-N1 formaliza o *conflito temporal* como dimensão de primeira classe, introduzindo métricas quantitativas de *Action Churn*, tempo de estabilização ($t_{\text{settle}}$) e histerese temporal (*cooling windows*).
 3. **Lacuna 3 — Arquitetura de Dois Níveis (*Fast-Path* vs *Slow-Path*):**  
-   Conciliação entre determinismo sub-milissegundo para conflitos frequentes ($T_{\text{dec}} = 0,118\text{ ms}$) na Fase 1 (RDL-N1) e capacidade cognitiva profunda para cenários heterogêneos 5G-Adv/6G na Fase 2 (RDL-N2).
+   Conflitos de baixa complexidade ficam com as regras da RDL-N1, de custo baixo e previsível; os de alta complexidade sobem para a política aprendida da RDL-N2, que devolve à RDL-N1 o que não sabe decidir. O custo de cada nível será medido na campanha em malha fechada.
 4. **Lacuna 4 — Fechamento Causal em Malha Fechada e Auditabilidade:**  
    Rastreamento ponta a ponta em 6 elos $KPM(t_0) \to \text{Decisão} \to \text{E2SM-RC} \to \text{ACK} \to \text{MAC} \to KPM(t_1)$ com hashes criptográficos SHA-256 e conformidade O-RAN WG3.
 5. **Lacuna 5 — Preservação da Independência Multi-Vendor:**  

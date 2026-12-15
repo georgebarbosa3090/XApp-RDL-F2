@@ -1,6 +1,6 @@
-# 17. Ambiente de treino ampliado da RDL-N2: outras famílias de conflito (proposta, 2026-11-21)
+# 17 — Ambiente de treino ampliado da RDL-N2: outras famílias de conflito
 
-Situação: proposta com a base implementada (§7: registro de famílias, ambiente da família C, calibração e extrator do dataset); nenhuma política treinada ainda. Responde à decisão do autor "integrar já, retreinar depois" (docs/16, §3): hoje o MAPPO só decide disputas diretas de teto de PRB no mesmo gNB, e a RDL-N2 devolve todo o resto à RDL-N1. Este documento especifica o ambiente e o treino para que ela passe a decidir outros tipos de conflito. Nada aqui muda a Fase 1.
+**Situação (2026-12-15):** proposta de 2026-11-21 com a base implementada (§7: registro de famílias, ambiente da família C, calibração e extrator do dataset). Um treino preliminar de 2026-11-22 (§8) produziu políticas constantes para as famílias D e E, que não entraram em nenhuma campanha; os checkpoints não estão no repositório. A campanha em malha fechada em execução usa só a política da família A (docs/15). Responde à decisão do autor "integrar já, retreinar depois" (docs/16, §3): hoje o MAPPO só decide disputas diretas de teto de PRB no mesmo gNB, e a RDL-N2 devolve todo o resto à RDL-N1. Este documento especifica o ambiente e o treino para que ela passe a decidir outros tipos de conflito. Nada aqui muda a Fase 1.
 
 ## 1. O que aparece de fato nos cenários da Fase 1
 
