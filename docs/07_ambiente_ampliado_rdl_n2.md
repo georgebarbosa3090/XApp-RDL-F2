@@ -1,13 +1,13 @@
-# 17 — Ambiente de treino ampliado da RDL-N2: outras famílias de conflito
+# 07 — Ambiente de treino ampliado da RDL-N2: outras famílias de conflito
 
-**Situação (2026-12-15):** proposta de 2026-11-21 com a base implementada (§7: registro de famílias, ambiente da família C, calibração e extrator do dataset). Um treino preliminar de 2026-11-22 (§8) produziu políticas constantes para as famílias D e E, que não entraram em nenhuma campanha; os checkpoints não estão no repositório. A campanha em malha fechada em execução usa só a política da família A (docs/15). Responde à decisão do autor "integrar já, retreinar depois" (docs/16, §3): hoje o MAPPO só decide disputas diretas de teto de PRB no mesmo gNB, e a RDL-N2 devolve todo o resto à RDL-N1. Este documento especifica o ambiente e o treino para que ela passe a decidir outros tipos de conflito. Nada aqui muda a Fase 1.
+**Situação (2026-12-15):** proposta de 2026-11-21 com a base implementada (§7: registro de famílias, ambiente da família C, calibração e extrator do dataset). Um treino preliminar de 2026-11-22 (§8) produziu políticas constantes para as famílias D e E, que não entraram em nenhuma campanha; os checkpoints não estão no repositório. A campanha em malha fechada em execução usa só a política da família A (docs/05). Responde à decisão do autor "integrar já, retreinar depois" (docs/06, §3): hoje o MAPPO só decide disputas diretas de teto de PRB no mesmo gNB, e a RDL-N2 devolve todo o resto à RDL-N1. Este documento especifica o ambiente e o treino para que ela passe a decidir outros tipos de conflito. Nada aqui muda a Fase 1.
 
 ## 1. O que aparece de fato nos cenários da Fase 1
 
 **Correção (2026-11-21, depois do "Comparativo xApps originais e próprias"):**
 - **Uma só xApp original.** Onde este documento fala em "xApps originais", leia no singular. Na malha fechada roda uma única xApp original de terceiros, o Traffic Steering do O-RAN SC (`ric-app-ts`, commit `beb44e0`), com a lógica de decisão sem alteração, adaptador E2 e AD e QP emulados. As demais são próprias ou derivadas.
 - **Famílias sem a original.** As famílias com participação da original são as que têm handover (C, D e P). As famílias A e B só têm xApps próprias, e o texto dos artigos precisa dizer isso.
-- **Dados antigos.** As rodadas contadas abaixo usam as xApps de antes das correções da Fase 1 (docs/16 da Fase 1, §10.16):
+- **Dados antigos.** As rodadas contadas abaixo usam as xApps de antes das correções da Fase 1 (docs/12 da Fase 1, §10.16):
   - o xSlice derivado oscilava e parava de propor depois de uma recusa (hoje é a qSlice; até 2026-11-22, URLLC Slice Guard);
   - a EnergySaver subia a potência de 4 para 30 dBm ao "reduzir";
   - o Beamformer era inerte.
@@ -28,11 +28,11 @@ Descrição: cada linha agrupa as resoluções pelo tipo de conflito e pelos par
 
 **Consequência para o desenho.** Nas famílias B, C e D, o EEVS manteve as duas ações em 57 de 58 conflitos indiretos. Copiar a RDL-N1 não acrescenta nada; a decisão que uma política aprendida pode melhorar é outra: **segurar uma das ações** (ou as duas) quando a combinação piora a rede, por exemplo baixar a potência no mesmo momento em que um handover traz UEs para a célula. A família A é a única em que a escolha é "qual vence".
 
-Também fica registrado o caso da P3 do S5 (docs/16 da Fase 1, §10.15): o vaivém de um UE pedido pela mesma xApp não é conflito entre xApps; quem o conteve foi o limite de frequência do Safety Guard. Esse caso está fora do escopo de qualquer política de conflito.
+Também fica registrado o caso da P3 do S5 (docs/12 da Fase 1, §10.15): o vaivém de um UE pedido pela mesma xApp não é conflito entre xApps; quem o conteve foi o limite de frequência do Safety Guard. Esse caso está fora do escopo de qualquer política de conflito.
 
 ## 2. Desenho proposto
 
-Uma política por família, com o mesmo MAPPO com restrição do docs/15 (ator compartilhado, crítico centralizado com saídas de recompensa e de custo, multiplicador de Lagrange). Políticas separadas mantêm cada observação pequena, permitem selecionar e desligar cada uma pelo seu critério, e não perdem a política da família A, que já está selecionada.
+Uma política por família, com o mesmo MAPPO com restrição do docs/05 (ator compartilhado, crítico centralizado com saídas de recompensa e de custo, multiplicador de Lagrange). Políticas separadas mantêm cada observação pequena, permitem selecionar e desligar cada uma pelo seu critério, e não perdem a política da família A, que já está selecionada.
 
 | Item | Família B (PRB × potência) | Família C (handover × PRB) | Família D (energia × mobilidade) |
 | :-- | :-- | :-- | :-- |
@@ -46,18 +46,18 @@ Uma política por família, com o mesmo MAPPO com restrição do docs/15 (ator c
 
 Descrição: "manter as duas" reproduz a decisão do EEVS e é o ponto de partida; a política só ganha se aprender quando segurar uma ação. As observações usam só campos que o KPM da malha fechada já entrega (por célula: potência, estado, teto, uso de PRB, UEs, vazão, atraso; por UE: célula, conexão, vazão, atraso, SINR e RSRP em cada célula), para que a mesma política rode no ns-3 sem mudar a Fase 1.
 
-**Roteamento.** O critério do docs/16 não muda (C(c, s) ≥ 1,8 ou recorrência no grafo). Muda só a checagem de escopo (`CARDLReasoning._marl_ineligible`): em vez de aceitar apenas conflito direto de teto de PRB, ela consulta um registro de famílias, cada uma com o seu checkpoint e sha256 em `experiments/training/selection.json`. Família sem política selecionada continua indo à RDL-N1, com o motivo no log. A A1 20002 ganha a lista de famílias ligadas.
+**Roteamento.** O critério do docs/06 não muda (C(c, s) ≥ 1,8 ou recorrência no grafo). Muda só a checagem de escopo (`CARDLReasoning._marl_ineligible`): em vez de aceitar apenas conflito direto de teto de PRB, ela consulta um registro de famílias, cada uma com o seu checkpoint e sha256 em `experiments/training/selection.json`. Família sem política selecionada continua indo à RDL-N1, com o motivo no log. A A1 20002 ganha a lista de famílias ligadas.
 
 ## 3. Calibração
 
-Cada família precisa de um modelo de resposta da RAN, como a curva teto de PRB → vazão do docs/15 (medida no NORI). As fontes possíveis:
+Cada família precisa de um modelo de resposta da RAN, como a curva teto de PRB → vazão do docs/05 (medida no NORI). As fontes possíveis:
 
 | Família | Resposta a calibrar | Fonte |
 | :-- | :-- | :-- |
 | B | vazão da célula em função do teto e da potência; uso de PRB | KPM antes e depois das ações em S1, S3, S6 e S12 (ns-3); a curva de PRB do NORI continua valendo para o teto |
 | C | vazão, SINR e conexão do UE depois do handover, em função da diferença de RSRP e da carga das duas células | KPM por UE nas janelas seguintes a cada handover em S2, S5, S11 e G1 (ns-3) |
 | D | cobertura e vazão com célula dormindo ou com potência reduzida | S13 e S15 (ns-3) |
-| todas | energia consumida | modelo já decidido na Fase 1 (docs/17 da Fase 1): 3GPP TR 38.864 V18.1.0 como principal e EARTH (Auer et al., 2011) como robustez, aplicados à ocupação medida no ns-3 (`scripts/certification/energy_model.py`, parâmetros conferidos por sha256). Conclusão sobre energia só vale se o sinal for o mesmo nos dois modelos (H13.3 da Fase 1) |
+| todas | energia consumida | modelo já decidido na Fase 1 (docs/13 da Fase 1): 3GPP TR 38.864 V18.1.0 como principal e EARTH (Auer et al., 2011) como robustez, aplicados à ocupação medida no ns-3 (`scripts/certification/energy_model.py`, parâmetros conferidos por sha256). Conclusão sobre energia só vale se o sinal for o mesmo nos dois modelos (H13.3 da Fase 1) |
 
 Descrição: a calibração ajusta distribuições e curvas a partir das janelas registradas, e o ambiente sorteia a partir delas; não reproduz execuções.
 
@@ -68,14 +68,14 @@ Descrição: a calibração ajusta distribuições e curvas a partir das janelas
 ## 4. Treino, seleção e avaliação
 
 1. **Ambiente** por família em `cardl/marl/` (o atual vira a família A sem mudança), com testes de unidade da dinâmica e da máscara.
-2. **Treino** com `set_determinism`, 3 sementes por família, proveniência como no docs/15 (commits das duas fases, sha256 das curvas e dos checkpoints).
+2. **Treino** com `set_determinism`, 3 sementes por família, proveniência como no docs/05 (commits das duas fases, sha256 das curvas e dos checkpoints).
 3. **Seleção** pelo critério já fixado (`cardl/marl/select.py`): sementes de validação disjuntas, violação do custo até o limite do CMDP, maior recompensa entre as elegíveis; sem elegível, a família fica na RDL-N1.
-4. **Avaliação no ambiente** contra B0–B3, com o B3 sendo o raciocínio real da Fase 1 (EEVS), como no docs/15.
+4. **Avaliação no ambiente** contra B0–B3, com o B3 sendo o raciocínio real da Fase 1 (EEVS), como no docs/05.
 5. **Malha fechada:** N12 com as famílias selecionadas contra B3 em S0–S7 e S9–S15, nova semente, em pré-registro.
 
 ## 5. Decisões do autor
 
-- **Modelo de energia** (famílias B e D): resolvido pela Fase 1 (TR 38.864 e EARTH, docs/17 da Fase 1). Falta só integrar o ramo `modelo-energia-c17` da Fase 1 ao `malha-fechada`, para que as execuções em malha fechada gravem a ocupação usada pelo modelo; uma verificação anterior com `git merge-tree` não achou conflito, mas foi feita antes do commit `39bee5cc` e precisa ser refeita.
+- **Modelo de energia** (famílias B e D): resolvido pela Fase 1 (TR 38.864 e EARTH, docs/13 da Fase 1). Falta só integrar o ramo `modelo-energia-c17` da Fase 1 ao `malha-fechada`, para que as execuções em malha fechada gravem a ocupação usada pelo modelo; uma verificação anterior com `git merge-tree` não achou conflito, mas foi feita antes do commit `39bee5cc` e precisa ser refeita.
 - **Ordem das famílias.** Recomendação: B primeiro (física por célula, a parte de PRB já tem curva medida no NORI), depois C (o conflito do S5) e por último D (só aparece em S13 e S15).
 - **Ping-pong (família P):** continuar só com a regra da RDL-N1, como proposto aqui, ou também levá-lo à RDL-N2.
 
@@ -84,7 +84,7 @@ Descrição: a calibração ajusta distribuições e curvas a partir das janelas
 - A calibração da família C usa a perda de conexão em até 3 s depois do handover como efeito do handover; parte dessas perdas pode vir do cenário (UEs de borda que perdem a conexão de qualquer forma). Sem execuções com o handover segurado, não há contrafactual.
 - O raciocínio da Fase 1 não recebe hoje, pelo `KPMReport`, a carga das células, o RSRP, o SINR e a satisfação do UE; na malha fechada, a observação da família C fica com esses campos no valor neutro (`observe_from_reasoning`). Levar esses campos até o raciocínio é pré-requisito para usar a política no N12.
 
-- Os ambientes serão substitutos calibrados (`publication_eligible: false`), como o do docs/15. Ganho no ambiente não é evidência de RAN; a evidência vem da malha fechada e da bancada NORI.
+- Os ambientes serão substitutos calibrados (`publication_eligible: false`), como o do docs/05. Ganho no ambiente não é evidência de RAN; a evidência vem da malha fechada e da bancada NORI.
 - Na bancada NORI só o teto de PRB do gNB 0 é atuável (S8). As famílias B, C e D só podem ser validadas no ns-3, até que a bancada atue potência, handover e estado de célula.
 - As afirmações C1–C6 continuam `NOT_VERIFIED`.
 
@@ -124,11 +124,11 @@ Descrição: a calibração ajusta distribuições e curvas a partir das janelas
 
 Descrição: as medidas vêm de `extrair_transicoes.py`, `fit_response` e das políticas fixas `REFERENCE_POLICIES` no ambiente da família C; nenhuma política foi treinada. O ambiente é substituto calibrado e não é evidência de RAN.
 
-**Próximos passos:** treinar a família C com o MAPPO com restrição (dimensões da família C) e selecionar pelo critério do docs/15; levar carga, RSRP, SINR e satisfação do UE até o raciocínio da Fase 1; validar o ambiente com a campanha `cl_n12` completa; depois, intervenções com o handover segurado em malha fechada, para ter contrafactual.
+**Próximos passos:** treinar a família C com o MAPPO com restrição (dimensões da família C) e selecionar pelo critério do docs/05; levar carga, RSRP, SINR e satisfação do UE até o raciocínio da Fase 1; validar o ambiente com a campanha `cl_n12` completa; depois, intervenções com o handover segurado em malha fechada, para ter contrafactual.
 
 ## 8. Todas as famílias de alta complexidade no MAPPO e rodada de exploração (2026-11-22)
 
-**Pedido do autor.** Rodar S0–S8 em malha fechada com 30 sementes e os braços N12, B3 e B0, com o MAPPO resolvendo os conflitos de alta complexidade (indiretos, entre células, temporais ou recorrentes, e diretos complexos) e a RDL-N1 os de baixa complexidade, onde o custo é menor. O roteador do docs/16 já separa os dois níveis (C(c, s) ≥ 1,8 ou recorrência no grafo); faltava o MAPPO cobrir os conflitos que de fato sobem.
+**Pedido do autor.** Rodar S0–S8 em malha fechada com 30 sementes e os braços N12, B3 e B0, com o MAPPO resolvendo os conflitos de alta complexidade (indiretos, entre células, temporais ou recorrentes, e diretos complexos) e a RDL-N1 os de baixa complexidade, onde o custo é menor. O roteador do docs/06 já separa os dois níveis (C(c, s) ≥ 1,8 ou recorrência no grafo); faltava o MAPPO cobrir os conflitos que de fato sobem.
 
 **Diagnóstico** (20 execuções N12 depois das correções de 2026-11-21 da Fase 1: aquecimento `aq_adqp`, validações e as primeiras do `cl_s9s15`):
 

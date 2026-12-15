@@ -1,4 +1,4 @@
-# 08 — Estado da arte (2020–2026): conflitos entre xApps em O-RAN
+# 03 — Estado da arte (2020–2026): conflitos entre xApps em O-RAN
 
 > **Como ler.** Revisão feita em setembro de 2026. As hipóteses H1–H4 da seção 2 são as daquela época; as hipóteses em vigor estão nos pré-registros da Fase 1 (`docs/preregistros/`). Em 2026-12-15, a linha da RDL nas tabelas e as lacunas da seção 6 foram corrigidas para o que está implementado; os números de latência que estavam ali não vinham de execução e saíram. A parte sobre os outros trabalhos não mudou.
 

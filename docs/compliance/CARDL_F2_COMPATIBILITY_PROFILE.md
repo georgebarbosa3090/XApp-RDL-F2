@@ -31,7 +31,7 @@ O contrato é o da Fase 1 ([`PHASE1_PHASE2_SYNC_CONTRACT.md`](https://github.com
 | :-- | :-- | :-- |
 | F2-G0 | Nenhum dado sintético apresentado como evidência | cumprido: os dados sintéticos saíram em 2026-11-10 ([SANEAMENTO](../SANEAMENTO_20261110.md)). O treino declara `publication_eligible: false`, porque o ambiente é um substituto calibrado. O auditor de dados sintéticos roda na Fase 1, não aqui |
 | F2-G1 | Testes | 55 passam no CI (2026-12-15), contra o DBaaS real do RIC (`ric-plt-dbaas` 0.6.4) e com PyTorch CPU |
-| F2-G2 | Reprodutibilidade | cumprido: `set_determinism`; um segundo treino da semente 101 deu o mesmo sha256 ([docs/15](../15_treino_mappo_calibrado.md) §4) |
+| F2-G2 | Reprodutibilidade | cumprido: `set_determinism`; um segundo treino da semente 101 deu o mesmo sha256 ([docs/05](../05_treino_mappo_calibrado.md) §4) |
 | F2-G3 | Codificação dos arquivos sem BOM | não reavaliado depois de 2026-11-10 |
 | F2-G4 | Constantes RMR / E2AP | obsoleto: o transporte é o da Fase 1 |
 | F2-G5 | Dimensões do espaço MARL | substituído: as dimensões vêm do ambiente e são gravadas no checkpoint (`Dims`; família A: 2 agentes, 19 observações, 4 ações) |

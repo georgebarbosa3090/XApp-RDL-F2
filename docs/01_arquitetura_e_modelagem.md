@@ -60,7 +60,7 @@ flowchart TB
 ```
 
 - **Bancada NORI:** a cadeia é a da O-RAN. O KPM sai do nó E2 do NORI e chega pelo E2Term, e o Control volta pelo mesmo caminho. A governança (NetworkPolicy) impede que uma proponente fale direto com o E2Term: só a RDL envia Control.
-- **Pilha nativa:** o orquestrador da Fase 1 roda as xApps e a RDL no mesmo processo e troca KPM e ações com o ns-3 a cada janela. A A1 é simulada; o SDL é o do RIC real. O multicélula pelo NORI, que poria um nó E2 por gNB, não foi concluído ([Fase 1, docs/17 §1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/17_ric_real_em_todas_simulacoes.md)).
+- **Pilha nativa:** o orquestrador da Fase 1 roda as xApps e a RDL no mesmo processo e troca KPM e ações com o ns-3 a cada janela. A A1 é simulada; o SDL é o do RIC real. O multicélula pelo NORI, que poria um nó E2 por gNB, não foi concluído ([Fase 1, docs/07 §1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/07_ric_real_em_todas_simulacoes.md)).
 - **A1:** o tipo 20000 ajusta os pesos e limites da RDL-N1, o 20001 traz as regras do GreenRAN e o 20002 (`CARDL_Model_Policy`) liga ou desliga o MAPPO e muda a confiança mínima.
 
 ### 1.2 Dentro da RDL
@@ -97,12 +97,12 @@ flowchart LR
 | `cardl/marl/calibration.py` | curva teto de PRB → vazão medida no NORI (`cardl/calibration/slice_cap_curve_v5.json`, sha256 conferido ao carregar) |
 | `cardl/marl/mappo.py` | MAPPO com crítico centralizado, mascaramento e multiplicador de Lagrange (§5) |
 | `cardl/marl/baselines.py` | B0, B1, B2 e B3 no mesmo ambiente; B3 é o `Reasoning` real da Fase 1 |
-| `cardl/marl/train.py`, `select.py` | treino com proveniência e seleção por critério fixado ([docs/15](15_treino_mappo_calibrado.md) §4) |
-| `cardl/marl/env_handover_prb.py`, `env_familias.py`, `train_familias.py` | ambientes e treino das outras famílias ([docs/17](17_ambiente_ampliado_rdl_n2.md)) |
+| `cardl/marl/train.py`, `select.py` | treino com proveniência e seleção por critério fixado ([docs/05](05_treino_mappo_calibrado.md) §4) |
+| `cardl/marl/env_handover_prb.py`, `env_familias.py`, `train_familias.py` | ambientes e treino das outras famílias ([docs/07](07_ambiente_ampliado_rdl_n2.md)) |
 
 ## 3. Roteamento entre os níveis
 
-Detalhes e variáveis de ambiente em [docs/16](16_rdl_hierarquica_malha_fechada.md) §1. Em resumo, um conflito sobe à RDL-N2 quando vale qualquer uma das condições:
+Detalhes e variáveis de ambiente em [docs/06](06_rdl_hierarquica_malha_fechada.md) §1. Em resumo, um conflito sobe à RDL-N2 quando vale qualquer uma das condições:
 
 1. a complexidade C(c, s) da Fase 1 é pelo menos 1,8. Pela fórmula da Fase 1, isso vale para qualquer conflito indireto ou entre células, e para um conflito direto com 5 ou mais propostas ou mais de um parâmetro;
 2. o grafo de conhecimento registra pelo menos 1 outro conflito no mesmo alvo (nó e parâmetro) nos últimos 5 s de tempo simulado.
@@ -242,11 +242,11 @@ sequenceDiagram
     T->>ENV: avaliação nas sementes 9001–9020 contra B0–B3
 ```
 
-A seleção entre as sementes treinadas e os resultados estão em [docs/15](15_treino_mappo_calibrado.md).
+A seleção entre as sementes treinadas e os resultados estão em [docs/05](05_treino_mappo_calibrado.md).
 
 ## 6. Famílias de conflito
 
-`cardl/families.py` classifica cada conflito pelo tipo (os tipos e os cenários são os da Fase 1: [docs/03 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/03_cenarios_e_conflitos.md)) e pelos parâmetros das ações. A RDL-N2 só decide uma família se houver política selecionada para ela. A coluna "Onde apareceu" vem das primeiras rodadas em malha fechada ([docs/17](17_ambiente_ampliado_rdl_n2.md) §1 e §8).
+`cardl/families.py` classifica cada conflito pelo tipo (os tipos e os cenários são os da Fase 1: [docs/03 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/03_cenarios_e_conflitos.md)) e pelos parâmetros das ações. A RDL-N2 só decide uma família se houver política selecionada para ela. A coluna "Onde apareceu" vem das primeiras rodadas em malha fechada ([docs/07](07_ambiente_ampliado_rdl_n2.md) §1 e §8).
 
 | Família | Conflito | Onde apareceu | Situação |
 | :-: | :-- | :-- | :-- |
@@ -258,9 +258,9 @@ A seleção entre as sementes treinadas e os resultados estão em [docs/15](15_t
 | M | margem A3 × handover (MRO × Traffic Steering) | rodadas de 2026-11-22 | treinada, não selecionada |
 | P | ping-pong de handover entre células | S5 | não passa pela RDL-N2: a proteção da Fase 1 decide antes do raciocínio |
 
-Conflitos implícitos, conflitos com a xApp Rogue e eventos agendados do cenário (`fault_injector`) não pertencem a nenhuma família e ficam com a Fase 1. Detalhes em [docs/17](17_ambiente_ampliado_rdl_n2.md).
+Conflitos implícitos, conflitos com a xApp Rogue e eventos agendados do cenário (`fault_injector`) não pertencem a nenhuma família e ficam com a Fase 1. Detalhes em [docs/07](07_ambiente_ampliado_rdl_n2.md).
 
-Consequência: com só a família A selecionada, a RDL-N2 recebe muitos conflitos e devolve quase todos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/16](16_rdl_hierarquica_malha_fechada.md) §5).
+Consequência: com só a família A selecionada, a RDL-N2 recebe muitos conflitos e devolve quase todos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/06](06_rdl_hierarquica_malha_fechada.md) §5).
 
 ## 7. Interfaces O-RAN
 

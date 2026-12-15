@@ -1,8 +1,8 @@
-# 16 — RDL hierárquica (N1 + N2) na malha fechada da Fase 1
+# 06 — RDL hierárquica (N1 + N2) na malha fechada da Fase 1
 
-**Em resumo.** Desde 2026-11-20, por decisão do autor, os dois níveis rodam juntos. A RDL-N1 (regras: TVS, EEVS, Safety Guard, grafo de conhecimento) resolve os conflitos de baixa complexidade, e a RDL-N2 (MAPPO com restrição, docs/15) os de alta. Tudo o que a Fase 1 tem no laço continua igual: as xApps da malha fechada, a cadeia E2, o Safety Guard, o rApp GreenRAN e o rApp de governança no Non-RT RIC simulado. O braço `N12` da Fase 1 é essa combinação; a campanha do pré-registro 11 o compara com o B3 (só RDL-N1) e o B0 (sem RDL).
+**Em resumo.** Desde 2026-11-20, por decisão do autor, os dois níveis rodam juntos. A RDL-N1 (regras: TVS, EEVS, Safety Guard, grafo de conhecimento) resolve os conflitos de baixa complexidade, e a RDL-N2 (MAPPO com restrição, docs/05) os de alta. Tudo o que a Fase 1 tem no laço continua igual: as xApps da malha fechada, a cadeia E2, o Safety Guard, o rApp GreenRAN e o rApp de governança no Non-RT RIC simulado. O braço `N12` da Fase 1 é essa combinação; a campanha do pré-registro 11 o compara com o B3 (só RDL-N1) e o B0 (sem RDL).
 
-> **Sobre as xApps.** Na malha fechada roda uma única xApp original de terceiros: o Traffic Steering do O-RAN SC (`ric-app-ts`, commit `beb44e0`), com a lógica de decisão sem alteração, adaptador E2 e AD e QP emulados nas rodadas citadas aqui. Desde 2026-11-22, a campanha S9–S15 roda o TS com o AD e o QP originais do O-RAN SC (`ric-app-ad` e `ric-app-qp`), treinados com o próprio código sobre execuções de aquecimento do ns-3 (docs/16 da Fase 1, §10.18). As demais são próprias (EnergySaver-GreenRAN, Load Balancer, ISAC Radar, Beamformer, CCO, escalonador por UE, MRO e a qSlice no papel do xSlice; a qSlice se chamava URLLC Slice Guard até 2026-11-22) ou derivadas. As rodadas citadas aqui (`cl_s0s7`, `cl_s1245`, `cl_n12`) usam as xApps de antes das correções de 2026-11-21 (docs/16 da Fase 1, §10.16) e serão substituídas pelas campanhas novas.
+> **Sobre as xApps.** Na malha fechada roda uma única xApp original de terceiros: o Traffic Steering do O-RAN SC (`ric-app-ts`, commit `beb44e0`), com a lógica de decisão sem alteração, adaptador E2 e AD e QP emulados nas rodadas citadas aqui. Desde 2026-11-22, a campanha S9–S15 roda o TS com o AD e o QP originais do O-RAN SC (`ric-app-ad` e `ric-app-qp`), treinados com o próprio código sobre execuções de aquecimento do ns-3 (docs/12 da Fase 1, §10.18). As demais são próprias (EnergySaver-GreenRAN, Load Balancer, ISAC Radar, Beamformer, CCO, escalonador por UE, MRO e a qSlice no papel do xSlice; a qSlice se chamava URLLC Slice Guard até 2026-11-22) ou derivadas. As rodadas citadas aqui (`cl_s0s7`, `cl_s1245`, `cl_n12`) usam as xApps de antes das correções de 2026-11-21 (docs/12 da Fase 1, §10.16) e serão substituídas pelas campanhas novas.
 
 ## 1. Critério de roteamento
 
@@ -26,7 +26,7 @@ Descrição: o limiar 1,8 é o valor que a própria fórmula da Fase 1 dá a um 
 
 ## 2. Integração na malha fechada da Fase 1
 
-Na Fase 1 (`scripts/closed_loop/orchestrator.py`, docs/16 da Fase 1):
+Na Fase 1 (`scripts/closed_loop/orchestrator.py`, docs/12 da Fase 1):
 
 - **baseline `N12`**: a mesma `RDLxApp` do B3 (EEVS aditivo), com o raciocínio trocado pelo `HierarchicalReasoning`. O código da Fase 2 vem de `RDL_F2_ROOT` (padrão: este repositório, ao lado do da Fase 1), sem instalar o pacote;
 - **cabeçalho do log** (`rdl_n2`): commit e estado da árvore da Fase 2, checkpoint (caminho relativo) e sha256 esperado e carregado, limiares, confiança mínima e orçamento de tempo;
@@ -49,11 +49,11 @@ Consequência esperada para a campanha: a RDL-N2 recebe os conflitos de alta com
 ## 4. Verificação
 
 - Testes (Windows, venv da Fase 2 com PyTorch 2.14.1+cpu, Fase 1 local no `PYTHONPATH`): `tests/test_hierarchy.py` e `tests/test_cardl.py`, 21 passaram. Na Fase 1, os 3 testes de `test_closed_loop_n12.py` passaram, e a suíte de unidade teve 479 aprovados, 21 ignorados e 4 falhas de ambiente: os testes HTTP exigem o pacote `httpx2`, que o `starlette` desse venv pede e que não está instalado. Nenhum dos quatro importa os arquivos alterados.
-- Ubuntu do WSL (venv da Fase 1, PyTorch 2.15.0+cpu instalado para esta etapa): com o checkpoint então selecionado (`experiments/training/mappo_seed101/actor_critic.pt`, sha256 `77f88301…`, conferido ao carregar; substituído em 2026-12-14 pelo retreino com o SDL real, `experiments/training_20261214/mappo_seed101`, sha256 `bbbef58d…`, docs/15 §5), uma disputa de teto de PRB repetida no mesmo gNB a cada 0,2 s ficou na RDL-N1 na primeira vez (C = 1,0, sem histórico) e foi à RDL-N2 nas duas seguintes (grafo: 1 e 2 conflitos no alvo em 5 s). O MAPPO decidiu, com confiança 0,996 e latência de 1,4 e 0,5 ms. O Safety Guard da Fase 1 barrou a ação escolhida pelo limite de frequência de controle do mesmo alvo, como faz com qualquer decisão.
+- Ubuntu do WSL (venv da Fase 1, PyTorch 2.15.0+cpu instalado para esta etapa): com o checkpoint então selecionado (`experiments/training/mappo_seed101/actor_critic.pt`, sha256 `77f88301…`, conferido ao carregar; substituído em 2026-12-14 pelo retreino com o SDL real, `experiments/training_20261214/mappo_seed101`, sha256 `bbbef58d…`, docs/05 §5), uma disputa de teto de PRB repetida no mesmo gNB a cada 0,2 s ficou na RDL-N1 na primeira vez (C = 1,0, sem histórico) e foi à RDL-N2 nas duas seguintes (grafo: 1 e 2 conflitos no alvo em 5 s). O MAPPO decidiu, com confiança 0,996 e latência de 1,4 e 0,5 ms. O Safety Guard da Fase 1 barrou a ação escolhida pelo limite de frequência de controle do mesmo alvo, como faz com qualquer decisão.
 
 ## 5. Primeira rodada: S5 com UEs em movimento (2026-11-21)
 
-S5 da Fase 1 com metade dos 24 UEs andando a 5 m/s entre as células (proposta P3, docs/16 da Fase 1, §10.15), semente 16907, B0, B3 e N12, cerca de 31 min por execução. As três terminaram com `SUCCESS`. Números de `avaliar_pingpong.py` e do painel da Fase 1 e, no N12, de `resumo_n12.py`.
+S5 da Fase 1 com metade dos 24 UEs andando a 5 m/s entre as células (proposta P3, docs/12 da Fase 1, §10.15), semente 16907, B0, B3 e N12, cerca de 31 min por execução. As três terminaram com `SUCCESS`. Números de `avaliar_pingpong.py` e do painel da Fase 1 e, no N12, de `resumo_n12.py`.
 
 <table>
 <thead>
@@ -76,6 +76,6 @@ Descrição: no N12, os 13 conflitos foram indiretos (handover do Traffic Steeri
 
 ## 6. Limites
 
-- **Não é evidência de publicação.** O MAPPO só foi treinado no ambiente calibrado (`publication_eligible: false`, docs/15), e as afirmações C1–C6 seguem `NOT_VERIFIED`. As rodadas N12 são exploratórias.
+- **Não é evidência de publicação.** O MAPPO só foi treinado no ambiente calibrado (`publication_eligible: false`, docs/05), e as afirmações C1–C6 seguem `NOT_VERIFIED`. As rodadas N12 são exploratórias.
 - **Proveniência.** As primeiras execuções N12 rodam com esta árvore suja (`f2_git_dirty: true`, caminhos no cabeçalho), porque o roteador ainda não tem commit.
 - **S8 (bancada NORI).** A decisão lá roda dentro da xApp `kpm-probe`, implantada por Helm a partir do código da Fase 1 com commit. Levar o N12 ao S8 exige commits nas duas fases, o pacote da Fase 2 e o checkpoint no ConfigMap, e o PyTorch para Python 3.10 no pod (outro download). Fica pendente de decisão do autor.

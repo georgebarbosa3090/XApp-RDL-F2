@@ -143,7 +143,7 @@ def test_cardl_xapp_registers_model_policy_and_keeps_phase1_policies(checkpoint,
         app.stop()
 
 
-# --- seleção do modelo e gate de reserva (docs/15 §4) -----------------------------------
+# --- seleção do modelo e gate de reserva (docs/05 §4) -----------------------------------
 
 def test_model_selection_rule_excludes_unsafe_seed():
     from cardl.marl.select import select

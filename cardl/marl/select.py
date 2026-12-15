@@ -1,7 +1,7 @@
 # Autor: George Barbosa
 # Software próprio do projeto RDL-N2 (Fase 2). Licença: Apache-2.0 (ver LICENSE).
 """
-Seleção do modelo MAPPO por critério fixado antes de olhar os resultados (docs/15 §4).
+Seleção do modelo MAPPO por critério fixado antes de olhar os resultados (docs/05 §4).
 
 Problema que resolve: das três sementes treinadas, uma não converge para uma política segura (34 % de
 violações do SLA crítico). Sem critério de seleção, nada impede que esse checkpoint vá para a inferência.
