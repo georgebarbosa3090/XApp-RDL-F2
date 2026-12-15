@@ -1,60 +1,53 @@
-# xApp RDL — Fase 2: RDL-N2 (arbitragem aprendida sobre a RDL-N1)
+# xApp RDL — Fase 2 (RDL-N2)
 
-Projeto de mestrado — PPGCOMP / UFPA. Autor: George Alexandro Ferreira Barbosa. Orientador: Prof. Dr. André Riker.
+A RDL-N2 é o nível aprendido da RDL: uma política MAPPO com restrição (CMDP) que decide conflitos entre xApps de alta complexidade. A RDL-N1, de regras, fica sempre como reserva.
 
-| Fase | Abordagem | Repositório |
+| Nível | Como decide | Repositório |
 | :-- | :-- | :-- |
-| N1 — RDL-N1 (Fase 1) | Regras e políticas: percepção (inclusive conflitos entre células), TVS/EEVS, Safety Guard, grafo de conhecimento, janela adaptativa, A1, E2 real com NORI | [XApp-RDL-F1](https://github.com/georgebarbosa3090/XApp-RDL-F1) |
-| N2 — RDL-N2 (Fase 2) | Política aprendida com restrições: MAPPO com restrição (CMDP) e mascaramento, com a RDL-N1 como reserva | este repositório |
+| **RDL-N1** (Fase 1) | regras e políticas: Safety Guard, TVS/EEVS, Refinement | [XApp-RDL-F1](https://github.com/georgebarbosa3090/XApp-RDL-F1) |
+| **RDL-N2** (Fase 2) | MAPPO com restrição, sobre a RDL-N1 | este |
 
-**Nomes (desde 13/11/2026):** a RDL é hierárquica e multinível. **RDL-N1** (antes H-RDL) é o nível de regras e políticas, e **RDL-N2** (antes CA-RDL) é o nível aprendido. Registros congelados (pré-registros, evidências, relatórios datados) e identificadores de máquina (o pacote `cardl`, `HRDL_RUNTIME`) mantêm os nomes antigos.
+Mestrado PPGCOMP/UFPA. Autor: George Alexandro Ferreira Barbosa. Orientador: Prof. Dr. André Riker.
 
-## Arquitetura
-
-A Fase 2 **não copia** o núcleo: depende do pacote da Fase 1 (`xapp-rdl-f1`, fixado por commit no `pyproject.toml`) e só acrescenta o motor de decisão aprendido.
+## Como funciona
 
 ```mermaid
 flowchart LR
-    P["Percepção (F1)<br/>conflitos diretos, indiretos, entre células"] --> R{"CARDLReasoning (F2)"}
-    R -->|"PRB_QUOTA, modelo válido,<br/>confiança e orçamento ok"| M["MAPPO<br/>(checkpoint com sha256)"]
-    R -->|"demais casos"| H["TVS/EEVS (F1)"]
-    M --> S["Refinement / Safety Guard (F1)"]
-    H --> S
+    P["Percepção (F1)"] --> R{"Roteador"}
+    R -->|"complexidade ≥ 1,8 ou<br/>conflito recorrente no grafo"| N2["RDL-N2: MAPPO"]
+    R -->|"demais"| N1["RDL-N1: TVS/EEVS"]
+    N2 -->|"fora do escopo, baixa<br/>confiança ou > 20 ms"| N1
+    N2 --> S["Safety Guard e Refinement (F1)"]
+    N1 --> S
     S --> E["RIC Control E2SM-RC"]
-    A["A1 20002 (SMO)"] -.->|"liga/desliga o MARL,<br/>confiança mínima"| R
 ```
 
-| Módulo | Conteúdo |
+A Fase 2 não copia o núcleo: depende do pacote da Fase 1, fixado por commit, e acrescenta só o motor aprendido (`cardl/`). Detalhes no [docs/01](docs/01_arquitetura_e_modelagem.md).
+
+## Estado (2026-12-15)
+
+| Item | Situação |
 | :-- | :-- |
-| `cardl/engine.py` | `CARDLReasoning` (subclasse do `Reasoning` da F1) e `build_cardl_xapp()` (a `RDLxApp` da F1 com o motor RDL-N2 e a política A1 20002) |
-| `cardl/marl/calibration.py` | curva teto de PRB → vazão medida no NORI (`cardl/calibration/slice_cap_curve_v5.json`, sha256 verificado) |
-| `cardl/marl/env.py` | ambiente CMDP multiagente calibrado: 2 fatias, propostas de RANSlicer, EnergySaver e Rogue, Safety Guard da F1 como máscara |
-| `cardl/marl/mappo.py` | MAPPO com crítico centralizado, mascaramento e multiplicador de Lagrange |
-| `cardl/marl/baselines.py` | B0–B2 e B3 (o `Reasoning` real da F1) no mesmo ambiente |
-| `cardl/marl/train.py` | treino com proveniência (commit, versão da F1, sha256 da curva e do checkpoint) e avaliação contra B0–B3 |
-
-## Estado (2026-12-14)
-
-- **RDL-N1 e RDL-N2 juntas na malha fechada da Fase 1:** baseline `N12` (`cardl/hierarchy.py`): conflitos com C(c, s) ≥ 1,8 ou recorrentes no grafo de conhecimento vão à RDL-N2, o resto fica na RDL-N1; governança do Non-RT RIC ligada. Primeira rodada (S5 com UEs em movimento, ns-3): N12 idêntico ao B3, porque os 13 conflitos que subiram à RDL-N2 eram indiretos, fora do escopo do MAPPO, e voltaram à RDL-N1. Detalhes em [`docs/06_rdl_hierarquica_malha_fechada.md`](docs/06_rdl_hierarquica_malha_fechada.md).
-
-- **Treino (retreino de 2026-12-14, com o SDL real do RIC):** `experiments/training_20261214/mappo_seed{101,102,103}`, 2000 episódios cada, no ambiente calibrado (`publication_eligible: false`). A seleção por critério fixado (validação nas sementes 8001–8010) escolheu a semente 101 (checkpoint sha256 `bbbef58d…`) e excluiu a 103 (violação do SLA crítico acima do limite do CMDP). Nas 20 sementes de avaliação, a 101 tem recompensa maior que a RDL-N1 (B3): 69,10 contra 67,05. Também usa menos PRBs ativos (0,34 contra 0,39) e muda menos o teto (0,80 contra 1,71 por passo). Paga isso na fatia eMBB (satisfação 0,84 contra 1,00) e no SLA crítico, violado em 1,9 % dos passos contra 0 % do B3. Nesse ambiente, B1, B2 e B3 coincidem, então a comparação com a RDL-N1 vale também para FIFO e prioridade estática. Números e decomposição em [`docs/05_treino_mappo_calibrado.md`](docs/05_treino_mappo_calibrado.md) §1.
-- **Proveniência do treino:** núcleo da Fase 1 em `cd7dbbec` (manifesto de cada semente, campo `phase1`), com o treino reprodutível (`set_determinism`): um segundo treino da semente 101 deu o mesmo sha256. Os checkpoints anteriores (`experiments/training/mappo_seed*`, sha256 `77f88301…` na 101, núcleo em `a0cb21eb`) ficam como histórico; a seleção em vigor é `experiments/training/selection.json`.
-- **Validação em malha fechada e com E2 real (NORI):** pré-registro 11 da Fase 1 (`docs/preregistros/11_campanha_malha_fechada_s0_s15.md`): S0–S15, G1 e G2 com N12 e com a ablação do grafo (N12G), e o S8 no NORI com N12. Em execução.
-- **Afirmações C1–C6:** `NOT_VERIFIED` ([`specs/claims.yaml`](specs/claims.yaml)).
-- **Histórico:** em 2026-11-10 saíram deste repositório os dados sintéticos ([`docs/SANEAMENTO_20261110.md`](docs/SANEAMENTO_20261110.md)) e a cópia antiga do núcleo, substituída pela dependência da Fase 1.
+| Modelo em uso | semente 101, checkpoint `bbbef58d…`, retreinado com o SDL real em 2026-12-14 ([docs/05](docs/05_treino_mappo_calibrado.md)) |
+| Escopo | só disputa direta de teto de PRB (família A); os demais conflitos voltam à RDL-N1 |
+| No ambiente calibrado | recompensa 69,10 contra 67,05 da RDL-N1, com 1,9 % de violação do SLA crítico (limite de 5 %). O ambiente é substituto, não RAN |
+| Na malha fechada da Fase 1 | braços N12 e N12G na campanha em execução ([pré-registro 11 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/preregistros/11_campanha_malha_fechada_s0_s15.md)) |
+| Outras famílias de conflito | nova coleta N12X preparada para depois da campanha ([docs/07](docs/07_ambiente_ampliado_rdl_n2.md)) |
+| Afirmações C1–C6 | `NOT_VERIFIED` ([`specs/claims.yaml`](specs/claims.yaml)) |
 
 ## Uso
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install -e ../XApp-RDL-F1          # núcleo da Fase 1 (ou o commit fixado no pyproject)
-pip install -e ".[test]"
-pytest -q
+pip install -e ../XApp-RDL-F1 && pip install -e ".[test]"
+pytest -q                                   # exige o DBaaS do RIC
 python -m cardl.marl.train --seeds 101 102 103 --episodes 2000 --out experiments/training
 ```
 
-Na xApp: `CARDL_CHECKPOINT` e `CARDL_CHECKPOINT_SHA256` apontam o modelo. Sem eles, ou com a política A1 20002 desligando o MARL, a decisão é a da RDL-N1.
+Na xApp, `CARDL_CHECKPOINT` e `CARDL_CHECKPOINT_SHA256` apontam o modelo. Sem eles, ou com a política A1 20002 desligando o MARL, decide a RDL-N1.
+
+Documentação: [índice](docs/README.md).
 
 ## Licença
 
-Apache License 2.0 — ver [`LICENSE`](LICENSE).
+Apache License 2.0 ([`LICENSE`](LICENSE)).
