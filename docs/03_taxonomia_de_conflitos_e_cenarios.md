@@ -86,8 +86,8 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 
 ### 3.2. Cenário S1: Conflito Direto de Cotas de PRB (EEVS)
 - **Descrição:** Disputa direta pelo recurso `PRB_QUOTA` entre a xApp de QoS (solicitando 80% para URLLC) e a xApp de Eficiência Energética (solicitando 30%).
-- **Dinâmica do Conflito:** Sem coordenação (B0), ocorrem colisões que degradam o SLA da fatia URLLC em 36,7%.
-- **Resolução RDL-N1:** A RDL-N1 arbitra a cota ótima em 60%, eliminando 100% das violações e elevando a vazão para 101,7 Mbps.
+- **Dinâmica do Conflito:** Sem coordenação (B0), ocorrem colisões que degradam o SLA da fatia URLLC.
+- **Resolução RDL-N1:** A RDL-N1 arbitra a cota entre as duas propostas, com prioridade para o SLA da URLLC. Os valores medidos estão nas campanhas da Fase 1 (pré-registro 11).
 
 ![Topologia do Cenário S1 - Conflito Direto de Cotas de PRB (EEVS)](figures/02_cenarios_e_topologias/s1_eevs_energy_vs_qos_dark.png)
 
@@ -95,8 +95,8 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 
 ### 3.3. Cenário S2: Trade-Off Potência vs QoS (TVS)
 - **Descrição:** A xApp de Economia de Energia solicita redução drástica da potência de transmissão (`TX_POWER = 10 dBm`) enquanto a xApp de QoS exige manutenção de alto MCS para garantir vazão.
-- **Dinâmica do Conflito:** A redução excessiva de potência colapsa o SINR dos UEs de borda, elevando o BLER para $> 14\%$.
-- **Resolução RDL-N1:** O *Safety Guard* impõe piso de potência dinâmico em 33 dBm, preservando a modulação 64-QAM e o throughput agregado em 98,5 Mbps.
+- **Dinâmica do Conflito:** A redução excessiva de potência colapsa o SINR dos UEs de borda e eleva o BLER.
+- **Resolução RDL-N1:** O *Safety Guard* impõe um piso de potência que preserva o MCS dos UEs de borda. Os valores medidos estão nas campanhas da Fase 1.
 
 ![Topologia do Cenário S2 - Trade-Off de Potência de Transmissão vs QoS (TVS)](figures/02_cenarios_e_topologias/s2_tvs_traffic_steering_dark.png)
 
@@ -105,7 +105,7 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 ### 3.4. Cenário S3: Conflito Indireto Multi-Slice (TVS Coupling)
 - **Descrição:** Ações simultâneas em fatias eMBB e URLLC concorrem pelo mesmo bloco BWP compartilhado no escalonador `NrMacSchedulerOfdmaPF`.
 - **Dinâmica do Conflito:** A elevação de vazão em eMBB provoca acúmulo de pacotes no buffer RLC e degrada o atraso HOL da fatia URLLC.
-- **Resolução RDL-N1:** Arbitragem com prioridade estrita de SLA para URLLC e particionamento dinâmico de PRBs, garantindo latência $\le 5\text{ ms}$.
+- **Resolução RDL-N1:** Arbitragem com prioridade estrita de SLA para URLLC e particionamento dinâmico de PRBs, para manter a latência da URLLC dentro do SLA.
 
 ![Topologia do Cenário S3 - Acoplamento Multi-Slice e Traffic Steering](figures/02_cenarios_e_topologias/s3_multi_slice_traffic_steering.png)
 
@@ -122,8 +122,8 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 
 ### 3.6. Cenário S5: Ping-Pong Temporal e Supressão de Churn
 - **Descrição:** Retroalimentação reativa entre duas xApps que alternam periodicamente comandos antagônicos ($40\% \leftrightarrow 70\%$) a cada 200 ms.
-- **Dinâmica do Conflito:** Gera taxa de oscilação contínua de 1,00 ação/s (*Action Churn*), induzindo instabilidade crônica de rádio e jitter de fila.
-- **Resolução RDL-N1:** A introdução da *Cooling Window* estabiliza a decisão no primeiro ciclo ($t = 190\text{ ms}$), reduzindo o Churn para 0,05 ações/s com 0 reversões.
+- **Dinâmica do Conflito:** Gera oscilação contínua de parâmetros (*Action Churn*), induzindo instabilidade crônica de rádio e jitter de fila.
+- **Resolução RDL-N1:** A introdução da *Cooling Window* estabiliza a decisão e reduz o *churn* e as reversões; os valores medidos estão nas campanhas da Fase 1.
 
 ![Topologia do Cenário S5 - Supressão de Ping-Pong e Instabilidade Temporal](figures/02_cenarios_e_topologias/s5_topologia_espacial_plano_2d.png)
 
@@ -132,7 +132,7 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 ### 3.7. Cenário S6: Tempestade de Conflitos (Conflict Storm)
 - **Descrição:** Injeção de alta carga na interface de controle ($\ge 50\text{ propostas/s}$) geradas por 5 xApps sintéticas simultâneas.
 - **Dinâmica do Conflito:** Saturação de filas de controle no Near-RT RIC e risco de atraso excessivo de processamento ($T_{decision} > 10\text{ ms}$).
-- **Resolução RDL-N1:** Agrupamento em micro-lotes (*batch aggregation*), poda de comandos redundantes e resolução em tempo recorde (0,22 ms).
+- **Resolução RDL-N1:** Agrupamento em micro-lotes (*batch aggregation*), e poda de comandos redundantes. O tempo de decisão medido está nas campanhas da Fase 1.
 
 ![Topologia do Cenário S6 - Tempestade de Conflitos e Sobrecarga de Controle](figures/02_cenarios_e_topologias/s6_topologia_espacial_plano_2d.png)
 

@@ -68,9 +68,9 @@ A RDL é estruturada em duas fases complementares:
 | **Paradigma Decisório** | Regras e políticas + Matriz TVS/EEVS | Sensibilidade contextual + Grafo de Conhecimento + MAPPO |
 | **Janela de Decisão** | Lote fixo ($\Delta t = 200\text{ ms}$) | Janela adaptativa orientada a eventos e telemetria |
 | **Garantia de Segurança** | *Safety Guards* invariantes (Boundary Clipping) | *Action Masking* em tempo de inferência + Safety Guard desacoplado |
-| **Sobrecarga ($T_{decision}$)** | **0,12 ms** (Sub-milissegundo, 0,06% do ciclo) | **1,84 ms** (Inferência de Redes Neurais, 0,92% do ciclo) |
-| **Ganho de Vazão (vs B0)** | **+19,4%** (101,7 Mbps) | **+24,2%** (105,8 Mbps) |
-| **Violações de SLA** | **0,0%** (Erradicação completa) | **0,0%** (Erradicação completa com maior eficiência) |
+| **Sobrecarga ($T_{decision}$)** | medida na cadeia E2 da Fase 1 (campanhas em malha fechada) | medida na mesma cadeia, com a RDL-N2 no laço (pré-registro 11) |
+| **Ganho de Vazão (vs B0)** | medido nas campanhas da Fase 1 (pré-registro 11) | medido nas mesmas campanhas; avaliação no ambiente calibrado no README (Estado) |
+| **Violações de SLA** | medidas nas campanhas da Fase 1 (pré-registro 11) | idem; no ambiente calibrado, o SLA crítico é violado em 1,9 % dos passos, contra 0 % do B3 (README, Estado) |
 
 ---
 
