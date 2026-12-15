@@ -8,7 +8,9 @@ import pytest
 
 from src.conflict_types import ConflictEvent, ConflictSeverity, ConflictType, XAppAction
 from src.core.reasoning import Reasoning
-from src.infrastructure.memory_module import MemoryModule
+from src.infrastructure.sdl_repository import SdlRepository
+
+from tests.sdl_real import novo_sdl, registrar
 
 from cardl.families import (A, B, C, D, HOLD_BOTH, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH, P, FamilyPolicy,
                             FamilyRegistry, classify, classify_params)
@@ -51,9 +53,11 @@ def test_registry_rejects_a_and_p_and_respects_a1():
 
 
 # ---------------------------------------------------------------- motor
-class Memory(MemoryModule):
+class Memory(SdlRepository):
     def __init__(self, committed=None):
-        super().__init__()
+        import uuid
+        super().__init__(namespace=f"teste-f2-{uuid.uuid4().hex[:12]}")
+        registrar(self)
         self.committed = committed or {}
 
     def get_committed_action(self, node, parameter):
@@ -96,7 +100,7 @@ def _family_c(model):
 
 def test_without_family_policy_behaviour_is_unchanged():
     conflict, _, _ = _ho_prb()
-    expected = Reasoning(MemoryModule()).resolve(conflict)
+    expected = Reasoning(novo_sdl()).resolve(conflict)
     engine = _engine()
     got = engine.resolve(conflict)
     trace = engine.trace_last()

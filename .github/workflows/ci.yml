@@ -12,15 +12,32 @@ jobs:
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v4
+    # SDL real: o DBaaS da plataforma do RIC (imagem do Release J e o redis.conf do ConfigMap dele, com o módulo
+    # exstrings), como no CI da Fase 1. Sem armazenamento em memória no lugar do SDL.
+    - name: DBaaS do RIC (ric-plt-dbaas 0.6.4)
+      run: |
+        set -euo pipefail
+        # como no StatefulSet do RIC: configuração em /conf (só leitura) e /data gravável
+        docker run -d --name dbaas -p 127.0.0.1:6379:6379 \
+          -v "$PWD/ci/dbaas:/conf:ro" \
+          nexus3.o-ran-sc.org:10002/o-ran-sc/ric-plt-dbaas:0.6.4 redis-server /conf/redis.conf
+        for i in $(seq 1 30); do docker exec dbaas redis-cli ping 2>/dev/null | grep -q PONG && break; sleep 1; done
+        if ! docker exec dbaas redis-cli ping; then
+          docker inspect dbaas --format '{{json .State}}'
+          docker logs dbaas
+          exit 1
+        fi
+        docker exec dbaas redis-cli module list
     - uses: actions/setup-python@v5
       with:
         python-version: "3.10"
-    - name: Instalar (núcleo da Fase 1 pelo pyproject, PyTorch CPU)
+    - name: Instalar (núcleo da Fase 1 pelo pyproject, com o ricsdl; PyTorch CPU)
       run: |
         python -m pip install --upgrade pip setuptools wheel
         pip install torch --index-url https://download.pytorch.org/whl/cpu
         pip install -e ".[test]"
     - name: Testes
       env:
-        USE_FAKE_SDL: "True"
+        DBAAS_SERVICE_HOST: 127.0.0.1
+        DBAAS_SERVICE_PORT: "6379"
       run: pytest -q
