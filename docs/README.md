@@ -20,4 +20,4 @@ A documentação do núcleo (percepção, TVS/EEVS, Safety Guard, grafo de conhe
 
 Os números 02, 04, 05, 07 e 09–13 não existem mais: eram documentos com resultados sem execução que os sustentasse, removidos em 2026-11-10 ([SANEAMENTO_20261110.md](SANEAMENTO_20261110.md)). O 03 (conflitos e cenários), a pasta `e2/` e a cópia do contrato F1↔F2 saíram em 2026-12-15 por repetirem a Fase 1; a parte própria do 03 (o que chega à RDL-N2) está no 01 §6.
 
-Figuras: as topologias dos cenários estão na Fase 1, geradas da configuração. As ilustrações antigas de arquitetura e de cenários desta pasta não correspondem ao que foi implementado e deixaram de ser citadas em 2026-12-15. Os gráficos de resultados sintéticos foram removidos em 2026-11-10.
+Figuras: as topologias dos cenários estão na Fase 1, geradas da configuração. As ilustrações antigas de arquitetura e de cenários (`docs/figures/`) foram removidas em 2026-12-15, porque não correspondiam ao que foi implementado; continuam no histórico do git. Os gráficos de resultados sintéticos foram removidos em 2026-11-10.
