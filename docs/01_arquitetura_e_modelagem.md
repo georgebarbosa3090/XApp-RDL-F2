@@ -49,14 +49,14 @@ flowchart TB
     PMS -->|"A1: políticas 20000, 20001, 20002"| A1M
     A1M -->|"RMR 20010"| RDL
     PROP -->|"propostas, RMR 30000"| PER
-    NORI <-->|"E2AP: Setup, KPM Indication,<br/>RC Control / ACK"| E2T
+    E2T <-->|"E2AP: Setup, KPM Indication,<br/>RC Control / ACK"| NORI
     E2T <-->|"RMR"| RDL
     E2T -->|"KPM (subscrição própria)"| PROP
     PLAT --- E2T
     SG -->|"RIC Control E2SM-RC"| E2T
     RDL <-->|"estado"| DB
     RDL -.->|"exportação"| NEO
-    NAT <-->|"KPM e ações por janela<br/>(co-simulação)"| RDL
+    RDL <-->|"KPM e ações por janela<br/>(co-simulação)"| NAT
 ```
 
 - **Bancada NORI:** a cadeia é a da O-RAN. O KPM sai do nó E2 do NORI e chega pelo E2Term, e o Control volta pelo mesmo caminho. A governança (NetworkPolicy) impede que uma proponente fale direto com o E2Term: só a RDL envia Control.
