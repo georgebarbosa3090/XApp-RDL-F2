@@ -78,9 +78,9 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 ### 3.1. Cenário S0: Linha de Base sem Conflito (Pass-Through)
 - **Descrição:** Operação nominal com uma única xApp ativa, servindo como referência de capacidade e latência pura do pipeline ns-3 + 5G-LENA.
 - **Dinâmica:** Nenhuma colisão de parâmetros; a RDL opera em modo pass-through transparente.
-- **Resultado:** Throughput de 100,0 Mbps, latência de 10,0 ms e 0% de violações.
+- **Resultado:** medido nas campanhas da Fase 1 (pré-registro 11); o valor que estava aqui não vinha de uma execução e foi retirado em 2026-12-15.
 
-![Topologia do Cenário S0 - Linha de Base Nominal](figures/02_cenarios_e_topologias/s0_figure_dark.png)
+![Topologia do Cenário S0 - Linha de Base Nominal](figures/02_cenarios_e_topologias/s0_topologia_espacial_plano_2d.png)
 
 ---
 
@@ -116,7 +116,7 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 - **Dinâmica do Conflito:** A célula secundária recebe ordens contraditórias de admissão de usuários e desligamento de transmissores de rádio.
 - **Resolução RDL-N1:** Coordenação semântica que bloqueia o modo sleep até a conclusão e consolidação do fluxo de handover.
 
-![Topologia do Cenário S4 - Traffic Steering vs Green RAN](figures/02_cenarios_e_topologias/s4_figure_dark.png)
+![Topologia do Cenário S4 - Traffic Steering vs Green RAN](figures/02_cenarios_e_topologias/s4_topologia_espacial_plano_2d.png)
 
 ---
 
@@ -125,7 +125,7 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 - **Dinâmica do Conflito:** Gera taxa de oscilação contínua de 1,00 ação/s (*Action Churn*), induzindo instabilidade crônica de rádio e jitter de fila.
 - **Resolução RDL-N1:** A introdução da *Cooling Window* estabiliza a decisão no primeiro ciclo ($t = 190\text{ ms}$), reduzindo o Churn para 0,05 ações/s com 0 reversões.
 
-![Topologia do Cenário S5 - Supressão de Ping-Pong e Instabilidade Temporal](figures/02_cenarios_e_topologias/s5_figure_dark.png)
+![Topologia do Cenário S5 - Supressão de Ping-Pong e Instabilidade Temporal](figures/02_cenarios_e_topologias/s5_topologia_espacial_plano_2d.png)
 
 ---
 
@@ -134,7 +134,7 @@ A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-L
 - **Dinâmica do Conflito:** Saturação de filas de controle no Near-RT RIC e risco de atraso excessivo de processamento ($T_{decision} > 10\text{ ms}$).
 - **Resolução RDL-N1:** Agrupamento em micro-lotes (*batch aggregation*), poda de comandos redundantes e resolução em tempo recorde (0,22 ms).
 
-![Topologia do Cenário S6 - Tempestade de Conflitos e Sobrecarga de Controle](figures/02_cenarios_e_topologias/s6_figure_dark.png)
+![Topologia do Cenário S6 - Tempestade de Conflitos e Sobrecarga de Controle](figures/02_cenarios_e_topologias/s6_topologia_espacial_plano_2d.png)
 
 ---
 
@@ -238,20 +238,6 @@ A camada RDL é validada contra 3 xApps de código aberto consolidadas na litera
 
 ---
 
-## 5. Distribuição Empírica e Acurácia de Classificação de Conflitos
+## 5. Distribuição e classificação de conflitos
 
-Conforme documentado em `experiments/results/tables/empirical_conflict_distribution.csv` e `classification_prediction_metrics.csv`:
-
-| Classe de Conflito | Tipo | Incidência (%) | Severidade (0-1.0) | Mitigação RDL-N1 ($T_{mit}$) | Acurácia Classificador GNN (F1) | ROC-AUC |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Direct PRB Quota** | Explícito | 32,0% | 0,95 | 0,12 ms | 99,6% | 0,999 |
-| **TxPower vs QoS** | Explícito | 18,0% | 0,85 | 0,14 ms | 98,9% | 0,998 |
-| **Multi-Slice TVS** | Implícito | 22,0% | 0,90 | 0,45 ms | 98,0% | 0,994 |
-| **Mobility vs Energy**| Implícito | 12,0% | 0,70 | 0,38 ms | 98,7% | 0,997 |
-| **Semantic Inter-Dep**| Implícito | 8,0% | 0,80 | 0,85 ms | 98,5% | 0,995 |
-| **Ping-Pong Temporal**| Temporal | 5,0% | 0,75 | 0,05 ms | 99,8% | 1,000 |
-| **Conflict Storm** | Temporal | 3,0% | 0,88 | 0,22 ms | 99,2% | 0,996 |
-
-A matriz de confusão a seguir detalha a acurácia de classificação de conflitos pelo módulo de Inteligência da RDL:
-
-![Figura 24 - Matriz de Confusão para Classificação e Predição de Conflitos](figures/fig_24_implicit_explicit_conflict_confusion.png)
+Esta seção trazia uma tabela de incidência, severidade, tempo de mitigação e acurácia de um classificador por classe de conflito, e uma matriz de confusão. Os arquivos citados como fonte (`empirical_conflict_distribution.csv` e `classification_prediction_metrics.csv`) e a figura nunca estiveram no repositório, e não há execução que sustente esses números; por isso foram retirados em 2026-12-15. As distribuições medidas vêm das campanhas em malha fechada da Fase 1 (pré-registro 11) e da avaliação da RDL-N2 no README.

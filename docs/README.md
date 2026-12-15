@@ -17,4 +17,4 @@ A documentação do núcleo (percepção, TVS/EEVS, Safety Guard, grafo de conhe
 | [14_plano_editorial_estrategico_matriz_publicacoes_2026_2028.md](14_plano_editorial_estrategico_matriz_publicacoes_2026_2028.md) | publicações 2026–2028 | depende de resultados que ainda não existem |
 | [e2/](e2/version-matrix.md) | versões E2AP/E2SM | referência |
 
-Figuras: as ilustrações de arquitetura e de cenários estão em [`figures/`](figures/) e [`assets/`](assets/); os gráficos de resultados sintéticos foram removidos em 2026-11-10.
+Figuras: as ilustrações de arquitetura e de cenários estão em [`figures/`](figures/) e [`assets/`](assets/), só as citadas nos documentos; as não citadas saíram da árvore em 2026-12-15 e seguem no histórico do git (`git checkout 03cac33 -- <caminho>`). Os gráficos de resultados sintéticos foram removidos em 2026-11-10.
