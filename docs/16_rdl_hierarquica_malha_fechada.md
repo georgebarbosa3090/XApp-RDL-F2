@@ -55,11 +55,18 @@ Consequência esperada para a campanha: a RDL-N2 recebe os conflitos de alta com
 
 S5 da Fase 1 com metade dos 24 UEs andando a 5 m/s entre as células (proposta P3, docs/16 da Fase 1, §10.15), semente 16907, B0, B3 e N12, cerca de 31 min por execução. As três terminaram com `SUCCESS`. Números de `avaliar_pingpong.py` e do painel da Fase 1 e, no N12, de `resumo_n12.py`.
 
-| S5, P3 | ações | handovers pedidos | voltas em 5 s | vazão (Mb/s) | atraso (ms) | conflitos N1 / N2 | origem na N2 |
-|---|---|---|---|---|---|---|---|
-| B0 | 32 | 28 | 12 | 90,039 | 10,317 | sem RDL | sem RDL |
-| B3 | 25 | 22 | 8 | 90,320 | 9,227 | 13 (só N1) | não se aplica |
-| N12 | 25 | 22 | 8 | 90,320 | 9,227 | 0 / 13 | 13 reservas à RDL-N1 |
+<table>
+<thead>
+<tr><th rowspan="2">S5, P3</th><th rowspan="2">Ações</th><th rowspan="2">Handovers pedidos</th><th rowspan="2">Voltas em 5 s (menor é melhor)</th><th rowspan="2">Vazão (Mb/s)</th><th rowspan="2">Atraso (ms)</th><th colspan="2">Conflitos encaminhados à</th><th rowspan="2">Desfecho na RDL-N2</th></tr>
+<tr><th>RDL-N1</th><th>RDL-N2</th></tr>
+</thead>
+<tbody>
+<tr><td>B0</td><td align="right">32</td><td align="right">28</td><td align="right">12</td><td align="right">90,039</td><td align="right">10,317</td><td colspan="2" align="center">sem RDL</td><td>sem RDL</td></tr>
+<tr><td>B3</td><td align="right">25</td><td align="right">22</td><td align="right">8</td><td align="right">90,320</td><td align="right">9,227</td><td align="right">13</td><td align="center">não existe</td><td>não se aplica</td></tr>
+<tr><td>N12</td><td align="right">25</td><td align="right">22</td><td align="right">8</td><td align="right">90,320</td><td align="right">9,227</td><td align="right">0</td><td align="right">13</td><td>13 devolvidos à RDL-N1</td></tr>
+</tbody>
+</table>
+
 
 Descrição: no N12, os 13 conflitos foram indiretos (handover do Traffic Steering contra o teto de PRB do Load Balancer no mesmo gNB), com C(c, s) = 2,2; 1 subiu à RDL-N2 só pela complexidade e 12 pela complexidade e pela recorrência no grafo (1 a 5 conflitos no mesmo alvo em 5 s). Todos voltaram à RDL-N1 com `conflito INDIRECT fora do escopo do MAPPO`. O Non-RT RIC entregou a A1 20002 uma vez e a 20001 três vezes; a governança não publicou A1 20000.
 
