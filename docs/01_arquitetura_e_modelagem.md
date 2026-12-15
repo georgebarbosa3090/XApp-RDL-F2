@@ -95,23 +95,25 @@ Treino, seleção e resultados no ambiente estão em [docs/15](15_treino_mappo_c
 
 ## 6. Famílias de conflito
 
-`cardl/families.py` classifica cada conflito pelo tipo (Fase 1: direto, indireto, entre células) e pelos parâmetros das ações. A RDL-N2 só decide uma família se houver política selecionada para ela.
+`cardl/families.py` classifica cada conflito pelo tipo (os tipos e os cenários são os da Fase 1: [docs/03 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/03_cenarios_e_conflitos.md)) e pelos parâmetros das ações. A RDL-N2 só decide uma família se houver política selecionada para ela. A coluna "Onde apareceu" vem das primeiras rodadas em malha fechada ([docs/17](17_ambiente_ampliado_rdl_n2.md) §1 e §8).
 
-| Família | Conflito | Situação |
-| :-: | :-- | :-- |
-| A | direto, teto de PRB | política treinada e selecionada (semente 101, sha256 `bbbef58d…`); é a usada na campanha em malha fechada |
-| B | indireto, recursos da célula (teto de PRB, potência, peso do escalonador) | sem política (poucos contextos reais) |
-| C | indireto, handover × teto de PRB | ambiente calibrado implementado, sem política treinada |
-| D | energia × mobilidade (estado de célula, potência, handover) | treino preliminar de 2026-11-22: política constante; checkpoint fora do repositório e fora da campanha |
-| E | direto em potência, peso do escalonador, margem A3 ou estado de célula | idem |
-| M | margem A3 × handover | treinada, não selecionada |
-| P | ping-pong de handover entre células | não passa pela RDL-N2: a proteção da Fase 1 decide antes do raciocínio |
+| Família | Conflito | Onde apareceu | Situação |
+| :-: | :-- | :-- | :-- |
+| A | direto, teto de PRB | S6 | política treinada e selecionada (semente 101, sha256 `bbbef58d…`); é a usada na campanha em malha fechada |
+| B | indireto, recursos da célula (teto de PRB, potência, peso do escalonador) | S1, S3, S6, S12 | sem política (poucos contextos reais) |
+| C | indireto, handover × teto de PRB | S2, S5, S11, G1 | ambiente calibrado implementado, sem política treinada |
+| D | energia × mobilidade (estado de célula, potência, handover) | S13, S15 | treino preliminar de 2026-11-22: política constante; checkpoint fora do repositório e fora da campanha |
+| E | direto em potência, peso do escalonador, margem A3 ou estado de célula | quase todo no S4 (EnergySaver × CCO) | idem |
+| M | margem A3 × handover (MRO × Traffic Steering) | rodadas de 2026-11-22 | treinada, não selecionada |
+| P | ping-pong de handover entre células | S5 | não passa pela RDL-N2: a proteção da Fase 1 decide antes do raciocínio |
 
 Conflitos implícitos, conflitos com a xApp Rogue e eventos agendados do cenário (`fault_injector`) não pertencem a nenhuma família e ficam com a Fase 1. Detalhes em [docs/17](17_ambiente_ampliado_rdl_n2.md).
 
+Consequência: com só a família A selecionada, a RDL-N2 recebe muitos conflitos e devolve quase todos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/16](16_rdl_hierarquica_malha_fechada.md) §5).
+
 ## 7. Interfaces O-RAN
 
-A Fase 2 não fala E2 nem A1 diretamente: usa as da Fase 1. As versões de E2AP, E2SM-KPM e E2SM-RC estão em [`e2/version-matrix.md`](e2/version-matrix.md). A única interface própria da Fase 2 é o tipo de política A1 20002 (`CARDL_Model_Policy`), cujo esquema também é definido na Fase 1. Ele liga e desliga o MARL e ajusta a confiança mínima.
+A Fase 2 não fala E2 nem A1 diretamente: usa as da Fase 1. As versões de E2AP, E2SM-KPM e E2SM-RC estão na [matriz de versões E2 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/e2/version-matrix.md). A única interface própria da Fase 2 é o tipo de política A1 20002 (`CARDL_Model_Policy`), cujo esquema também é definido na Fase 1. Ele liga e desliga o MARL e ajusta a confiança mínima.
 
 ## 8. Versão anterior deste documento
 

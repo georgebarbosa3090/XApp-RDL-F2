@@ -9,7 +9,21 @@ A Fase 2 é uma camada sobre a RDL-N1, não uma xApp à parte:
 - **Dependência.** O núcleo da Fase 1 é instalado como pacote (`xapp-rdl-f1[oran]`, fixado por commit no `pyproject.toml`, hoje `609a8d31`). Na malha fechada, o orquestrador da Fase 1 lê o código da Fase 2 de `RDL_F2_ROOT`, e o manifesto de cada execução grava o commit das duas fases.
 - **Barreira de segurança.** Toda ação escolhida pela RDL-N2 passa pelo `Refinement` / Safety Guard da Fase 1 (limites físicos, histerese, limite de frequência por alvo) e é recusada se violá-lo.
 - **Reserva.** Sem modelo, fora do escopo, com confiança baixa ou fora do orçamento de tempo, decide a RDL-N1 ([docs/01](../01_arquitetura_e_modelagem.md) §3).
-- **Versões O-RAN.** As da Fase 1 (E2AP, E2SM-KPM, E2SM-RC, O-RAN SC): ver [`../e2/version-matrix.md`](../e2/version-matrix.md). A Fase 2 não tem codec nem conexão E2 próprios.
+- **Versões O-RAN.** As da Fase 1 (E2AP, E2SM-KPM, E2SM-RC, O-RAN SC): ver a [matriz de versões E2 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/e2/version-matrix.md). A Fase 2 não tem codec nem conexão E2 próprios.
+
+### Como a Fase 2 cumpre o contrato F1↔F2
+
+O contrato é o da Fase 1 ([`PHASE1_PHASE2_SYNC_CONTRACT.md`](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/compliance/PHASE1_PHASE2_SYNC_CONTRACT.md)).
+
+| Item | Como |
+| :-- | :-- |
+| Código do núcleo | dependência do pacote `xapp-rdl-f1`, fixada por commit no `pyproject.toml`; nenhuma cópia do núcleo neste repositório |
+| Ponto de extensão | `CARDLReasoning` e `HierarchicalReasoning` são subclasses do `Reasoning` da Fase 1; `install_reasoning` os põe na `RDLxApp` da Fase 1 |
+| Estado compartilhado | SDL do RIC (DBaaS), como na Fase 1; sem DBaaS, o treino e os testes param |
+| Política A1 | tipo 20002 (`CARDL_Model_Policy`), com esquema definido na Fase 1: liga e desliga o MARL e ajusta a confiança mínima |
+| Reserva | sem checkpoint ou com sha256 divergente, conflito fora do escopo, confiança abaixo de 0,5, inferência acima de 20 ms (`CARDL_TIME_BUDGET_MS`) ou MARL desligado pela A1 |
+| Rastro | cada decisão grava origem (MAPPO ou RDL-N1), família, confiança, latência e motivo da reserva; na malha fechada, isso vai ao `raw/closed_loop_log.jsonl` da Fase 1 |
+| Verificação | `tests/test_cardl.py::test_reserve_gate_latency_within_budget` exige uma decisão em toda chamada; `tests/test_hierarchy.py` cobre o roteamento e o rastro; na Fase 1, `tests/unit/test_closed_loop_n12.py` cobre a integração |
 
 ## 2. Portões F2-G0 a F2-G12
 
