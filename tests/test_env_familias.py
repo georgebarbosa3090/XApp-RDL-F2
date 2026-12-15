@@ -61,7 +61,7 @@ def test_qp_prediction_enters_the_observation_from_proposal_and_from_action():
     ctx = ef.build_context(M, False, [ho, a3], CELLS, UES, OFFERED)
     obs = ef.observation(ctx)
     i = ef.OBS_FEATURES.index("qp_presente")
-    assert obs.shape == (ef.OBS_DIM,) and ef.OBS_DIM == ef.OBS_DIM_SEM_QP + 4
+    assert obs.shape == (ef.OBS_DIM,) and ef.OBS_DIM_SEM_LADOS == ef.OBS_DIM_SEM_QP + 4
     assert np.allclose(obs[i:i + 4], [1.0, 0.4, -0.2, 0.6])
     act = XAppAction(xapp_id="traffic_steering", node_id="gnb_0", parameter="HANDOVER", value=1.0, priority=80,
                      context_features={"qp": qp})

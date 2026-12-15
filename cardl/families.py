@@ -121,9 +121,17 @@ class FamilyPolicy:
     max_candidates: int = 2
     order: Any = None     # ``order(candidates) -> list``: ordem canônica das candidatas (a de HOLD_ACTIONS)
     mask: Any = None      # ``mask(reasoning, candidates) -> np.ndarray``: ações admissíveis (padrão: todas)
+    sides: bool = False   # aceita mais de ``max_candidates`` quando formam dois lados (``candidate_sides``)
 
     def ordered(self, candidates: list) -> list:
         return list(self.order(candidates)) if self.order is not None else list(candidates)
+
+    def split(self, candidates: list) -> Optional[list]:
+        """Lados do conflito, na ordem das ações de ``HOLD_ACTIONS``; ``None`` se a política não o cobre."""
+        ordered = self.ordered(candidates)
+        if len(ordered) <= self.max_candidates:
+            return [[c] for c in ordered]
+        return candidate_sides(ordered) if self.sides else None
 
 
 class FamilyRegistry:

@@ -1,7 +1,7 @@
 # Autor: George Barbosa
 # Software próprio do projeto RDL-N2 (Fase 2). Licença: Apache-2.0 (ver LICENSE).
 """
-Treino e seleção das políticas das famílias B, D, E e M da RDL-N2 (docs/07 §8, 2026-11-22).
+Treino e seleção das políticas das famílias B, C, D, E e M da RDL-N2 (docs/07 §8 e §11).
 
 Uso:
     python -m cardl.marl.train_familias --dados <pasta de extrair_transicoes.py> --seeds 201 ... 210 \
@@ -15,7 +15,7 @@ Para cada família com pelo menos ``MIN_CONTEXTS`` contextos reais:
    (checkpoint, curva de convergência e manifesto com sha256 dos dados, do modelo e do checkpoint).
 3. **Seleção** (critério fixado aqui, antes de olhar resultados): cada checkpoint é avaliado nas sementes de
    validação 8001–8010, sobre os contextos de validação, com a política gulosa, contra a RDL-N1 (a decisão real
-   de cada conflito). É elegível se o custo for ≤ max(``cost_limit``, custo da RDL-N1) e a recompensa média for
+   de cada conflito; contextos em que ela não é conhecida treinam, mas não validam). É elegível se o custo for ≤ max(``cost_limit``, custo da RDL-N1) e a recompensa média for
    maior que a da RDL-N1. Entre os elegíveis, vence a maior recompensa (empate: menor custo, menor semente). Sem
    elegível, a família fica com a RDL-N1.
 
@@ -154,7 +154,9 @@ def main(argv=None) -> int:
                  "effect_model": model.to_dict(), "dims": DIMS.as_dict(), "families": {}}
     for fam in a.families:
         ctx = contexts.get(fam, [])
-        entry: Dict = {"contexts": len(ctx), "distinct": len(set(ctx)), "runs": len({c.run_id for c in ctx}),
+        entry: Dict = {"contexts": len(ctx), "sorteados": sum(c.explored > 0 for c in ctx),
+                       "sorteados_fora_da_rdl_n1": sum(c.explored == 2 for c in ctx),
+                       "distinct": len(set(ctx)), "runs": len({c.run_id for c in ctx}),
                        "selected": None}
         if len(ctx) < MIN_CONTEXTS:
             entry["reason"] = f"menos de {MIN_CONTEXTS} contextos reais: a família fica com a RDL-N1"
@@ -162,7 +164,12 @@ def main(argv=None) -> int:
             print(json.dumps({"family": fam, **entry}, ensure_ascii=False), flush=True)
             continue
         parts = split(ctx)
+        parts["valid"] = [c for c in parts["valid"] if c.n1_choice >= 0]
         entry.update(split_rule=parts["rule"], train=len(parts["train"]), valid=len(parts["valid"]))
+        if not parts["valid"]:
+            entry["reason"] = "sem contexto de validação com a decisão da RDL-N1 conhecida: a família fica com a RDL-N1"
+            selection["families"][fam] = entry
+            continue
         ref = evaluate(n1_policy, fam, parts["valid"], model, VALIDATION_SEEDS, env_cfg)
         entry["rdl_n1"] = ref
         entry["fixed"] = {name: evaluate(fixed_policy(act), fam, parts["valid"], model, VALIDATION_SEEDS, env_cfg)

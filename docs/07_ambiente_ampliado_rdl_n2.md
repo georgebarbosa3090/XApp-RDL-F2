@@ -222,3 +222,19 @@ Por isso a coleta será refeita antes do treino.
 - **Cenários:** os que geraram conflitos das famílias na primeira coleta: S2 (C), S4 (D e E) e S5 (M). Os demais (S9, S11, S13, S15) não geraram conflito de família na RDL-N2 e ficam de fora.
 - **Sementes:** novas, disjuntas das campanhas registradas. O número fica para o autor decidir com estas taxas da primeira coleta, em sorteios fora da escolha da RDL-N1 por semente: C 1,8; E 2,6; M 2,8; D cerca de 24 com duas candidatas, mais a parte `INTER_CELL` que agora entra. Para chegar a cerca de 100 sorteios fora da RDL-N1 por família seriam cerca de 55 sementes do S2, 40 do S4 e 35 do S5. O S4 leva de 3 a 4,5 h por execução nesta máquina.
 - **Depois:** treino por família com correção pela probabilidade registrada; seleção pelo critério de sempre (uma política só é ligada se superar a RDL-N1 sem passar do limite de custo; senão, a família fica com a RDL-N1); e o pré-registro 12, escrito antes de olhar a avaliação.
+
+## 11. Correções no treinador antes do treino das famílias (2026-12-15)
+
+**Decisão do autor:** o MAPPO deve decidir também os conflitos das famílias B, C, D, E e M, além da disputa direta de teto de PRB (A).
+
+| Defeito | Efeito | Correção |
+| :-- | :-- | :-- |
+| O extrator não reconhecia `A3_OFFSET` no id da proposta, por causa do dígito | os conflitos da família M saíam sem família | expressão regular (`extrair_transicoes.py`) |
+| O extrator não copiava a probabilidade do sorteio | não havia como corrigir o viés da coleta | copia `propensity`, `action_probabilities`, `family_action` e `explore_sides` |
+| Nas execuções N12X, a ação sorteada era lida como decisão da RDL-N1 | a referência da seleção ficava errada | a decisão da RDL-N1 vem das probabilidades registradas; quando não dá para saber, o contexto treina, mas não valida |
+| O treino não usava a probabilidade do sorteio | ações raras pesavam menos do que deviam | peso inverso da probabilidade, com teto de 10, nos efeitos e na perda de conexão |
+| Conflitos com mais de duas candidatas eram descartados | perdiam-se 349 conflitos da família D na primeira coleta | os dois lados do §10.2 valem no ambiente e no motor; a observação ganha o número de candidatas de cada lado |
+| A família C não era treinada por `train_familias.py` | ficava fora da seleção | entra no ambiente comum |
+| Ação já em vigor recebia efeito sorteado | a política era premiada ou punida por algo que não muda a rede | manter ou segurar uma ação já em vigor não tem efeito nem custo |
+
+Uma política só é ligada se superar a RDL-N1 sem passar do limite de custo (§8). Sem isso, a família continua com a RDL-N1. Falta a nova coleta N12X (§10.3), feita com o código corrigido da Fase 1.

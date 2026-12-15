@@ -90,7 +90,7 @@ class CARDLReasoning(Reasoning):
         import json
         from pathlib import Path
         from cardl.families import FamilyPolicy
-        from cardl.marl.env_familias import make_observe, mask_actions, order_actions
+        from cardl.marl.env_familias import OBS_DIM as OBS_DIM_FAMILIAS, make_observe, mask_actions, order_actions
         from cardl.marl.mappo import MAPPO, Dims
         sel_path = Path(selection_path)
         data = json.loads(sel_path.read_text(encoding="utf-8"))
@@ -112,7 +112,8 @@ class CARDLReasoning(Reasoning):
             model.probabilities(np.zeros(dims.obs, dtype=np.float32), np.ones(dims.actions, dtype=np.float32))
             self.families.register(FamilyPolicy(family=fam, model=model, sha256=digest,
                                                 observe=make_observe(fam, dims.obs),
-                                                max_candidates=2, order=order_actions, mask=mask_actions))
+                                                max_candidates=2, order=order_actions, mask=mask_actions,
+                                                sides=dims.obs == OBS_DIM_FAMILIAS))
             info["families"][fam] = {"seed": chosen["seed"], "sha256": digest}
         self.families_info = info
         return info
@@ -228,7 +229,7 @@ class CARDLReasoning(Reasoning):
             return "conflito com xApp de teste ou evento do cenário (Rogue, fault_injector): decide a RDL-N1"
         family_policy = self.families.get(self._family)
         if family_policy is not None and self.marl_enabled:
-            if len(conflict.involved_xapps) > family_policy.max_candidates:
+            if family_policy.split(list(conflict.involved_xapps)) is None:
                 return f"mais de {family_policy.max_candidates} candidatas na família {self._family}"
             return None
         if self.policy is None:
@@ -285,7 +286,8 @@ class CARDLReasoning(Reasoning):
         record = DecisionRecord("MAPPO", confidence=confidence, probabilities=[float(p) for p in probs],
                                 family=self._family)
         record.policy_sha256, record.action = fp.sha256, choice
-        kept = [candidates[i] for i in HOLD_ACTIONS.get(choice, ()) if i < len(candidates)]
+        sides = fp.split(candidates) or []
+        kept = [c for i in HOLD_ACTIONS.get(choice, ()) if i < len(sides) for c in sides[i]]
         if not kept:
             record.source, record.reason = "H_RDL", f"família {self._family}: política segurou todas as ações"
             return None, record
