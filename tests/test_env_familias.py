@@ -1,4 +1,4 @@
-"""Ambiente empírico, treino e motor das famílias B, D, E e M da RDL-N2 (docs/17 §8)."""
+"""Ambiente empírico, treino e motor das famílias B, D, E e M da RDL-N2 (docs/07 §8)."""
 import json
 
 import numpy as np

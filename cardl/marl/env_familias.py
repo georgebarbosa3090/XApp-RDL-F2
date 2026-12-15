@@ -1,12 +1,12 @@
 # Autor: George Barbosa
 # Software próprio do projeto RDL-N2 (Fase 2). Licença: Apache-2.0 (ver LICENSE).
 """
-Ambiente empírico das famílias B, D, E e M da RDL-N2 (docs/17 §8, 2026-11-22).
+Ambiente empírico das famílias B, D, E e M da RDL-N2 (docs/07 §8, 2026-11-22).
 
 Os conflitos de alta complexidade que sobem à RDL-N2 na malha fechada são, quase todos, de famílias sem política:
 potência direta e recorrente (EnergySaver × CCO, família E), handover × potência entre células (D), margem A3 ×
 handover (MRO × Traffic Steering, M) e pares de recursos da célula (B). Este ambiente treina uma política por
-família com o mesmo MAPPO com restrição do docs/15, a partir das execuções em malha fechada da Fase 1:
+família com o mesmo MAPPO com restrição do docs/05, a partir das execuções em malha fechada da Fase 1:
 
 - **Contexto** (``Context``): cada conflito real da família (``transicoes.jsonl`` de ``extrair_transicoes.py``),
   com o KPM da janela da decisão (célula alvo, célula de destino ou vizinha, UE do handover), as duas candidatas

@@ -1,7 +1,7 @@
 # Autor: George Barbosa
 # Software próprio do projeto RDL-N2 (Fase 2). Licença: Apache-2.0 (ver LICENSE).
 """
-Treino e seleção das políticas das famílias B, D, E e M da RDL-N2 (docs/17 §8, 2026-11-22).
+Treino e seleção das políticas das famílias B, D, E e M da RDL-N2 (docs/07 §8, 2026-11-22).
 
 Uso:
     python -m cardl.marl.train_familias --dados <pasta de extrair_transicoes.py> --seeds 201 ... 210 \
@@ -11,7 +11,7 @@ Para cada família com pelo menos ``MIN_CONTEXTS`` contextos reais:
 
 1. **Divisão** dos contextos: com 3 ou mais execuções, as execuções de validação são uma em cada cinco (ordem do
    ``run_id``); com menos, um em cada cinco contextos. Treino e validação nunca compartilham contexto.
-2. **Treino** do MAPPO com restrição (docs/15) em ``FamilyEnv`` com os contextos de treino, uma pasta por semente
+2. **Treino** do MAPPO com restrição (docs/05) em ``FamilyEnv`` com os contextos de treino, uma pasta por semente
    (checkpoint, curva de convergência e manifesto com sha256 dos dados, do modelo e do checkpoint).
 3. **Seleção** (critério fixado aqui, antes de olhar resultados): cada checkpoint é avaliado nas sementes de
    validação 8001–8010, sobre os contextos de validação, com a política gulosa, contra a RDL-N1 (a decisão real
