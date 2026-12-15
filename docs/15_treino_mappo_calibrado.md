@@ -14,23 +14,35 @@ Cada política jogou 20 episódios de teste (sementes 9001–9020, que nenhuma d
 
 **Tabela 1 — Quem ganhou** (ordenada pela recompensa; maior é melhor)
 
-| | Política | Recompensa média por episódio | Diferença para a RDL-N1 | Desvio-padrão entre os 20 episódios | Situação |
-| :-: | :-- | --: | --: | --: | :-- |
-| 1 | **RDL-N2, semente 101** | **69,10** | **+2,05 (+3,1 %)** | 0,86 | **selecionada**: é o modelo em uso |
-| 2 | RDL-N2, semente 102 | 67,41 | +0,36 (+0,5 %) | 0,67 | elegível, mas com recompensa menor que a 101 |
-| 3 | RDL-N1 (B1 = B2 = B3) | 67,05 | referência | 0,21 | a reserva da RDL-N2 |
-| 4 | RDL-N2, semente 103 | 63,14 | −3,91 (−5,8 %) | 0,73 | excluída: viola o SLA crítico acima do limite |
-| 5 | B0 (sem coordenação: vale a última proposta) | 48,90 | −18,15 (−27,1 %) | 0,44 | — |
+<table>
+<thead>
+<tr><th rowspan="2"></th><th rowspan="2">Política</th><th colspan="3">Recompensa por episódio (maior é melhor)</th><th rowspan="2">Situação</th></tr>
+<tr><th>média</th><th>diferença para a RDL-N1</th><th>desvio-padrão entre os 20 episódios</th></tr>
+</thead>
+<tbody>
+<tr><td align="center">1</td><td><b>RDL-N2, semente 101</b></td><td align="right"><b>69,10</b></td><td align="right"><b>+2,05 (+3,1 %)</b></td><td align="right">0,86</td><td><b>selecionada</b>: é o modelo em uso</td></tr>
+<tr><td align="center">2</td><td>RDL-N2, semente 102</td><td align="right">67,41</td><td align="right">+0,36 (+0,5 %)</td><td align="right">0,67</td><td>elegível, mas com recompensa menor que a 101</td></tr>
+<tr><td align="center">3</td><td>RDL-N1 (B1 = B2 = B3)</td><td align="right">67,05</td><td align="right">referência</td><td align="right">0,21</td><td>a reserva da RDL-N2</td></tr>
+<tr><td align="center">4</td><td>RDL-N2, semente 103</td><td align="right">63,14</td><td align="right">−3,91 (−5,8 %)</td><td align="right">0,73</td><td>excluída: viola o SLA crítico acima do limite</td></tr>
+<tr><td align="center">5</td><td>B0 (sem coordenação: vale a última proposta)</td><td align="right">48,90</td><td align="right">−18,15 (−27,1 %)</td><td align="right">0,44</td><td>—</td></tr>
+</tbody>
+</table>
 
 **Tabela 2 — Como cada uma chega lá** (mesma ordem)
 
-| Política | Janelas com o SLA crítico violado (menor é melhor; limite 5 %) | PRBs ativos (menor economiza mais) | Demanda da fatia crítica atendida | Demanda da fatia eMBB atendida | Mudanças de teto por janela (menor é mais estável) |
-| :-- | --: | --: | --: | --: | --: |
-| **RDL-N2, semente 101** | 1,9 % | 33,8 % | 99,8 % | 84,1 % | 0,80 |
-| RDL-N2, semente 102 | 0,3 % | 32,5 % | 100,0 % | 79,3 % | 1,01 |
-| RDL-N1 (B1 = B2 = B3) | 0,0 % | 38,6 % | 100,0 % | 100,0 % | 1,71 |
-| RDL-N2, semente 103 | **29,4 %** | 66,4 % | 94,1 % | 100,0 % | 0,44 |
-| B0 | **94,9 %** | 10,0 % | 39,1 % | 41,5 % | 0,02 |
+<table>
+<thead>
+<tr><th rowspan="2">Política</th><th rowspan="2">Janelas com o SLA crítico violado (menor é melhor; limite 5 %)</th><th rowspan="2">PRBs ativos (menor economiza mais)</th><th colspan="2">Demanda atendida</th><th rowspan="2">Mudanças de teto por janela (menor é mais estável)</th></tr>
+<tr><th>fatia crítica</th><th>fatia eMBB</th></tr>
+</thead>
+<tbody>
+<tr><td><b>RDL-N2, semente 101</b></td><td align="right">1,9 %</td><td align="right">33,8 %</td><td align="right">99,8 %</td><td align="right">84,1 %</td><td align="right">0,80</td></tr>
+<tr><td>RDL-N2, semente 102</td><td align="right">0,3 %</td><td align="right">32,5 %</td><td align="right">100,0 %</td><td align="right">79,3 %</td><td align="right">1,01</td></tr>
+<tr><td>RDL-N1 (B1 = B2 = B3)</td><td align="right">0,0 %</td><td align="right">38,6 %</td><td align="right">100,0 %</td><td align="right">100,0 %</td><td align="right">1,71</td></tr>
+<tr><td>RDL-N2, semente 103</td><td align="right"><b>29,4 %</b></td><td align="right">66,4 %</td><td align="right">94,1 %</td><td align="right">100,0 %</td><td align="right">0,44</td></tr>
+<tr><td>B0</td><td align="right"><b>94,9 %</b></td><td align="right">10,0 %</td><td align="right">39,1 %</td><td align="right">41,5 %</td><td align="right">0,02</td></tr>
+</tbody>
+</table>
 
 Leitura:
 
@@ -82,13 +94,19 @@ O primeiro treino usou o mesmo desenho, com o armazenamento em memória que a Fa
 
 Teste nas mesmas sementes 9001–9020, ordenado pela recompensa (maior é melhor); colunas como nas tabelas 1 e 2 da §1:
 
-| Política | Recompensa média por episódio | Diferença para a RDL-N1 | Desvio-padrão entre os 20 episódios | Janelas com o SLA crítico violado | PRBs ativos | Demanda crítica atendida | Demanda eMBB atendida |
-| :-- | --: | --: | --: | --: | --: | --: | --: |
-| RDL-N2, semente 101 | 68,19 | +1,14 (+1,7 %) | 1,18 | 1,0 % | 34,3 % | 99,9 % | 79,8 % |
-| RDL-N1 (B1 = B2 = B3) | 67,05 | referência | 0,21 | 0,0 % | 38,6 % | 100,0 % | 100,0 % |
-| RDL-N2, semente 102 | 66,17 | −0,88 (−1,3 %) | 1,31 | 1,5 % | 30,8 % | 99,8 % | 68,1 % |
-| RDL-N2, semente 103 | 62,72 | −4,33 (−6,5 %) | 0,87 | **33,9 %** | 65,8 % | 92,3 % | 100,0 % |
-| B0 | 48,90 | −18,15 (−27,1 %) | 0,44 | **94,9 %** | 10,0 % | 39,1 % | 41,5 % |
+<table>
+<thead>
+<tr><th rowspan="2">Política</th><th colspan="3">Recompensa por episódio (maior é melhor)</th><th rowspan="2">Janelas com o SLA crítico violado</th><th rowspan="2">PRBs ativos</th><th colspan="2">Demanda atendida</th></tr>
+<tr><th>média</th><th>diferença para a RDL-N1</th><th>desvio-padrão entre os 20 episódios</th><th>fatia crítica</th><th>fatia eMBB</th></tr>
+</thead>
+<tbody>
+<tr><td>RDL-N2, semente 101</td><td align="right">68,19</td><td align="right">+1,14 (+1,7 %)</td><td align="right">1,18</td><td align="right">1,0 %</td><td align="right">34,3 %</td><td align="right">99,9 %</td><td align="right">79,8 %</td></tr>
+<tr><td>RDL-N1 (B1 = B2 = B3)</td><td align="right">67,05</td><td align="right">referência</td><td align="right">0,21</td><td align="right">0,0 %</td><td align="right">38,6 %</td><td align="right">100,0 %</td><td align="right">100,0 %</td></tr>
+<tr><td>RDL-N2, semente 102</td><td align="right">66,17</td><td align="right">−0,88 (−1,3 %)</td><td align="right">1,31</td><td align="right">1,5 %</td><td align="right">30,8 %</td><td align="right">99,8 %</td><td align="right">68,1 %</td></tr>
+<tr><td>RDL-N2, semente 103</td><td align="right">62,72</td><td align="right">−4,33 (−6,5 %)</td><td align="right">0,87</td><td align="right"><b>33,9 %</b></td><td align="right">65,8 %</td><td align="right">92,3 %</td><td align="right">100,0 %</td></tr>
+<tr><td>B0</td><td align="right">48,90</td><td align="right">−18,15 (−27,1 %)</td><td align="right">0,44</td><td align="right"><b>94,9 %</b></td><td align="right">10,0 %</td><td align="right">39,1 %</td><td align="right">41,5 %</td></tr>
+</tbody>
+</table>
 
 A seleção pelo critério da §3 deu o mesmo resultado do retreino: 101 selecionada, 102 elegível, 103 excluída. O retreino de 2026-12-14 foi necessário porque a Fase 1 tornou o SDL do RIC obrigatório e removeu o armazenamento em memória (commit `0fb61695`).
 

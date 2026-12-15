@@ -107,12 +107,18 @@ Descrição: a calibração ajusta distribuições e curvas a partir das janelas
 - **Fora do escopo hoje:** nas execuções N12 já feitas (S5 da P3 e S0–S3 da `cl_n12`), 17 conflitos subiram à RDL-N2 e os 17 voltaram à RDL-N1 como indiretos fora do escopo do MAPPO.
 - **Família C real:** 19 contextos distintos; em 18 o teto de PRB já estava em vigor quando o handover chegou. Na prática, a decisão da família C é segurar ou não o handover.
 - **Perda de conexão depois do handover:** 44 de 187 em até 3 s. Ajuste logístico: probabilidade de 0,60 com o destino 5 dB mais fraco, 0,28 com RSRP igual e 0,03 com o destino 10 dB mais forte.
-- **Políticas fixas no ambiente calibrado** (20 sementes, 9001–9020; recompensa média por episódio, maior é melhor; desvio-padrão entre os 20 episódios):
+- **Políticas fixas no ambiente calibrado** (20 sementes, 9001–9020):
 
-  | Política fixa | Recompensa média | Desvio-padrão | Janelas com perda | Dentro do limite de 5 %? |
-  | :-- | --: | --: | --: | :-: |
-  | manter as duas ações | 48,56 | 1,54 | 15,2 % | não |
-  | segurar sempre o handover | 35,47 | 0,40 | 0,0 % | sim |
+  <table>
+  <thead>
+  <tr><th rowspan="2">Política fixa</th><th colspan="2">Recompensa por episódio (maior é melhor)</th><th rowspan="2">Janelas com perda</th><th rowspan="2">Dentro do limite de 5 %?</th></tr>
+  <tr><th>média</th><th>desvio-padrão entre os 20 episódios</th></tr>
+  </thead>
+  <tbody>
+  <tr><td>manter as duas ações</td><td align="right">48,56</td><td align="right">1,54</td><td align="right">15,2 %</td><td align="center">não</td></tr>
+  <tr><td>segurar sempre o handover</td><td align="right">35,47</td><td align="right">0,40</td><td align="right">0,0 %</td><td align="center">sim</td></tr>
+  </tbody>
+  </table>
 
   Há um compromisso a aprender: segurar o handover só nos contextos de risco.
 
@@ -142,12 +148,20 @@ Descrição: contagem dos traços de roteamento (`level`, `fallback_reason`) nos
 
 **Treino preliminar** (dados de 23 execuções pós-21/11; 10 sementes por família, 800 episódios):
 
-| Família | Contextos | RDL-N1 (recompensa, custo) | Selecionada | Política aprendida |
-| :-- | :-- | :-- | :-- | :-- |
-| E | 274 | −10,09; 0,0 | sim (8,13; 0,0) | sempre manter a EnergySaver (segura o aumento de potência da CCO) |
-| D | 48 | −4,14; 0,044 | sim (6,38; 0,033) | sempre segurar a potência e manter o handover |
-| M | 47 | −0,79; 0,236 | não (−1,19; 0,0) | sempre segurar o handover |
-| B | 3 | — | não treinada (menos de 20 contextos) | — |
+Recompensa: maior é melhor. Custo: o custo do CMDP (perda de conexão ou queda de satisfação acima de 0,15); menor é melhor. Uma política só é selecionada se superar a recompensa da RDL-N1 sem passar do limite de custo (critério no parágrafo anterior).
+
+<table>
+<thead>
+<tr><th rowspan="2">Família</th><th rowspan="2">Contextos</th><th colspan="2">RDL-N1 (referência)</th><th colspan="2">Política aprendida</th><th rowspan="2">Selecionada?</th><th rowspan="2">O que a política aprendida faz</th></tr>
+<tr><th>recompensa</th><th>custo</th><th>recompensa</th><th>custo</th></tr>
+</thead>
+<tbody>
+<tr><td>E</td><td align="right">274</td><td align="right">−10,09</td><td align="right">0,000</td><td align="right"><b>8,13</b></td><td align="right">0,000</td><td><b>sim</b></td><td>sempre manter a EnergySaver (segura o aumento de potência da CCO)</td></tr>
+<tr><td>D</td><td align="right">48</td><td align="right">−4,14</td><td align="right">0,044</td><td align="right"><b>6,38</b></td><td align="right">0,033</td><td><b>sim</b></td><td>sempre segurar a potência e manter o handover</td></tr>
+<tr><td>M</td><td align="right">47</td><td align="right">−0,79</td><td align="right">0,236</td><td align="right">−1,19</td><td align="right">0,000</td><td>não: recompensa menor que a da RDL-N1</td><td>sempre segurar o handover</td></tr>
+<tr><td>B</td><td align="right">3</td><td align="center">—</td><td align="center">—</td><td align="center">—</td><td align="center">—</td><td>não treinada (menos de 20 contextos)</td><td>—</td></tr>
+</tbody>
+</table>
 
 Descrição: métricas de validação de `selection.json`; as 10 sementes de cada família deram a mesma política gulosa.
 
