@@ -66,21 +66,21 @@ $$\boxed{T_{\text{inference}} \ll T_{\text{arbitration}} < T_{\text{pipeline}} \
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
 │                                DECOMPOSIÇÃO TEMPORAL DE CIRCUITO FECHADO                          │
 ├──────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 1. T_inference = 0.0523 ms (52.3 µs)                                                             │
+│ 1. T_inference = a medir na campanha                                                       │
 │    Tempo puro de execução da matriz de prioridades por regras TVS/EEVS no RDL-N1.             │
 │                                                                                                  │
-│ 2. T_arbitration = 0.103 ms a 0.262 ms (103 µs - 262 µs)                                         │
+│ 2. T_arbitration = a medir na campanha                                         │
 │    Ciclo completo: Detecção formal C1-C5 + Resolução de Conflito + Validação de Safety Guard.    │
 │                                                                                                  │
-│ 3. T_pipeline = 14.20 ms (Pipeline Near-RT Interno)                                              │
+│ 3. T_pipeline = a medir (pipeline Near-RT interno)                                              │
 │    Janela de Agregação (W_sync = 10ms) + Ingestão KPM APER + Arbitragem + Codificação E2SM-RC.  │
 │                                                                                                  │
-│ 4. T_E2E = 18.50 ms a 32.38 ms (Latência Fim-a-Fim de Controle-para-Efeito)                     │
+│ 4. T_E2E = a medir (latência fim a fim de controle para efeito)                     │
 │    Loop fechado completo: Telemetria da RAN -> SCTP -> Near-RT RIC -> E2SM-RC -> ACK -> RAN.   │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-> **Aviso de Isolamento:** O valor de **$14{,}39\text{ ms}$** refere-se exclusivamente à inferência da rede neural Safe-MAPPO do RDL-N2 (Fase 2) e **não deve constar no Paper 1**, garantindo que o RDL-N1 seja avaliado como solução por regras de latência sub-milissegundo ($T_{\text{arbitration}} \le 0{,}262\text{ ms}$).
+> **Aviso de Isolamento:** O tempo de inferência da rede neural Safe-MAPPO do RDL-N2 (Fase 2) **não deve constar no Paper 1**, garantindo que o RDL-N1 seja avaliado como solução por regras de latência sub-milissegundo ($T_{\text{arbitration}} \le 0{,}262\text{ ms}$).
 
 ---
 
@@ -89,7 +89,7 @@ $$\boxed{T_{\text{inference}} \ll T_{\text{arbitration}} < T_{\text{pipeline}} \
 | Termo Original no Repositório | Substituição Editorial Obrigatória para IEEE TNSM | Justificativa de Rigor Científico |
 | :--- | :--- | :--- |
 | *"Homologado pelo O-RAN WG2 / WG3"* | **"Implemented in strict compliance with O-RAN WG3 E2SM-RC v01.03 and E2SM-KPM v02.03 specifications"** | Evita a alegação de certificação institucional formal pela O-RAN Alliance. |
-| *"100% Validado / 100% Operacional"* | **"Demonstrating 0.0% residual conflict rate and 100% safety bound satisfaction across all evaluated N=30 physical seeds"** | Converte hipérboles em evidências estatísticas objetivas e delimitadas. |
+| *"100% Validado / 100% Operacional"* | **"Reporting the residual conflict rate and safety-bound satisfaction measured across the evaluated seeds (values from the closed-loop campaign, pre-registration 11)"** | Converte hipérboles em evidências estatísticas objetivas e delimitadas. |
 | *"Provably Safe Conflict Mitigation"* | **"Safe Closed-Loop Multi-xApp Conflict Mitigation through Per-Proposal Safety Guards"** | Elimina a exigência de provas formais de estabilidade analítica de Lyapunov. |
 | *"Zero Dados Sintéticos"* | **"Empirically derived from 3GPP TR 38.901 physical-layer simulations in ns-3/5G-LENA and real ASN.1 APER traces"** | Linguagem padrão e rigorosa em publicações IEEE Transactions. |
 
@@ -138,7 +138,7 @@ Para prevenir qualquer ambiguidade durante a revisão por pares na IEEE TNSM, o 
 
 | Abordagem / Framework | Paradigma de Controle | Suporte a Conflitos Concorrentes | Latência de Arbitragem ($T_{\text{dec}}$) | Garantia de Safety Guard ($\text{Unsafe} \equiv 0$) | Codec ASN.1 APER Real | Mecanismo de Rollback / Timeout E2 | Validação com Fatias Heterogêneas (URLLC/eMBB) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Uncoordinated (Baseline B0)** | Desgovernado (Direct E2) | ❌ Colisão Crítica | N/A (Sem mediação) | ❌ Violações Severas (36,7%) | ❌ Genérico | ❌ Ausente | ❌ Degradação de SLA |
+| **Uncoordinated (Baseline B0)** | Desgovernado (Direct E2) | ❌ Colisão Crítica | N/A (Sem mediação) | ❌ Violações de SLA (medidas no B0 da campanha) | ❌ Genérico | ❌ Ausente | ❌ Degradação de SLA |
 | **Static FCFS / Priority Queue** | Fila Estática de Chegada | ⚠️ Rejeição Cega | $< 0,1\text{ ms}$ | ❌ Não assegurado | ❌ Mocks | ❌ Ausente | ❌ Inanição de eMBB |
 | **O-RAN WG3 Non-RT Broker** | Mediação Reativa Non-RT | ⚠️ Apenas Longo Prazo | $> 1000\text{ ms}$ | ⚠️ Parcial (A1 Policies) | ⚠️ JSON/REST | ❌ Sem Rollback | ⚠️ Limitado a cotas macro |
 | **ColO-RAN (Bonati et al., 2021)** | Emulação de Testbed DRL | ⚠️ Conflitos Binários | $10\text{--}50\text{ ms}$ | ❌ Probabilístico (Soft penalty) | ⚠️ Customizado | ❌ Ausente | ⚠️ eMBB predominante |
