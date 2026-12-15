@@ -135,7 +135,7 @@ def attach_hierarchical(app: Any, clock: Optional[Callable[[], float]] = None) -
         min_confidence=float(os.getenv("CARDL_MIN_CONFIDENCE", "0.5")),
         time_budget_ms=float(os.getenv("CARDL_TIME_BUDGET_MS", "20")),
     )
-    # Políticas das famílias B, D, E e M (docs/17 §8): CARDL_FAMILIES_SELECTION ou o arquivo padrão do repositório;
+    # Políticas das famílias B, D, E e M (docs/07 §8): CARDL_FAMILIES_SELECTION ou o arquivo padrão do repositório;
     # "off" desliga. Sem arquivo, as famílias ficam com a RDL-N1, como antes.
     families = os.getenv("CARDL_FAMILIES_SELECTION")
     default = Path(__file__).resolve().parents[1] / "experiments" / "training" / "familias" / "selection.json"

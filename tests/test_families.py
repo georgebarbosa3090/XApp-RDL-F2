@@ -1,4 +1,4 @@
-"""Testes das famílias de conflito da RDL-N2 (docs/17): classificação, registro, motor, ambiente da família C,
+"""Testes das famílias de conflito da RDL-N2 (docs/07): classificação, registro, motor, ambiente da família C,
 calibração e extrator do dataset offline."""
 import json
 import math
@@ -27,7 +27,7 @@ from cardl.marl import env_handover_prb as envc
     ("INTER_CELL", ["CELL_STATE", "HANDOVER", "TX_POWER"], D),
     ("INDIRECT", ["HANDOVER", "TX_POWER"], D),
     ("INTER_CELL", ["HANDOVER", "HANDOVER"], P),
-    ("DIRECT", ["TX_POWER", "TX_POWER"], "E"),            # desde 2026-11-22 (docs/17 §8)
+    ("DIRECT", ["TX_POWER", "TX_POWER"], "E"),            # desde 2026-11-22 (docs/07 §8)
     ("INDIRECT", ["SCHEDULER_WEIGHT", "PRB_QUOTA"], B),    # B: recursos da célula, desde 2026-11-22
     ("INDIRECT", ["A3_OFFSET", "HANDOVER"], "M"),
     ("DIRECT", ["HANDOVER", "HANDOVER"], None),

@@ -1,4 +1,4 @@
-# 15 — Treino e seleção do MAPPO no ambiente calibrado
+# 05 — Treino e seleção do MAPPO no ambiente calibrado
 
 Este documento descreve como o modelo da RDL-N2 (família A: disputa direta de teto de PRB) foi treinado, escolhido e avaliado. A formulação do ambiente e do MAPPO está no [docs/01](01_arquitetura_e_modelagem.md) §4 e §5.
 

@@ -15,7 +15,7 @@ Reserva para a RDL-N1 quando:
 - o MAPPO escolhe uma proposta que não está entre as candidatas, ou o no-op;
 - a política A1 20002 desliga o MARL.
 
-Famílias de conflito (docs/17, ``cardl/families.py``): além do checkpoint da família A (teto de PRB direto),
+Famílias de conflito (docs/07, ``cardl/families.py``): além do checkpoint da família A (teto de PRB direto),
 outras famílias podem ter política registrada em ``self.families`` (``FamilyRegistry``). Nelas a política decide
 que ações manter. Sem política registrada para a família do conflito, a reserva e o motivo são os de antes.
 Segurar todas as ações volta à RDL-N1, porque a Fase 1 trata uma resolução vazia como rejeição do Safety Guard.
@@ -155,7 +155,7 @@ class CARDLReasoning(Reasoning):
 
     # ---------------------------------------------------------------- exploração (coleta de dados)
     def enable_exploration(self, epsilon: float, seed: int = 0) -> None:
-        """Rodada de exploração (docs/17 §8): nas famílias B, C, D, E e M com duas candidatas, com probabilidade
+        """Rodada de exploração (docs/07 §8): nas famílias B, C, D, E e M com duas candidatas, com probabilidade
         ``epsilon`` a decisão é uma ação admissível sorteada (manter as duas, segurar a primeira ou a segunda; no
         direto, uma das duas); senão, a da RDL-N1. A probabilidade da ação tomada vai ao registro (``propensity``),
         para o treino corrigir o viés da coleta. Só para coleta de dados, nunca para avaliação."""
