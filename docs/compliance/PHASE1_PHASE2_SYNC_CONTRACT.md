@@ -1,83 +1,32 @@
-# Contrato de Sincronização entre Fase 1 (RDL-N1) e Fase 2 (RDL-N2)
+# Contrato entre a Fase 1 (RDL-N1) e a Fase 2 (RDL-N2)
 
-**Projeto:** xApp RDL (Resource and Decision Layer)  
-**Documento:** `PHASE1_PHASE2_SYNC_CONTRACT.md`  
-**Status:** **ESPECIFICADO.** A reserva por regras (fallback para a RDL-N1 em ≤ 200 ms) não foi verificada, e o CI deste repositório falhava até 2026-11-10. Versão de referência do contrato: `XApp-RDL-F1/docs/compliance/PHASE1_PHASE2_SYNC_CONTRACT.md`.  
+A versão de referência é a da Fase 1 ([`XApp-RDL-F1/docs/compliance/PHASE1_PHASE2_SYNC_CONTRACT.md`](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/compliance/PHASE1_PHASE2_SYNC_CONTRACT.md)). Este documento registra como a Fase 2 o cumpre.
 
-**Escopo:** Definição formal do contrato de sincronização de dados, modelos de objetos, abstrações de código e regras de repositório entre RDL-N1 (Fase 1) e RDL-N2 (Fase 2).
+## 1. Princípios
 
----
+1. **A segurança é da Fase 1.** Toda ação escolhida pela Fase 2 passa pelo Safety Guard e pelo refinamento da Fase 1.
+2. **Os tipos de dados são da Fase 1.** A Fase 2 não redefine `XAppAction`, `ConflictEvent`, `ConflictSet`, `ResolutionAction` nem `RDLDecision`. Ela usa os campos opcionais que a Fase 1 reservou para ela: `context_features` e `confidence_score` em `XAppAction`; `graph_embedding` e `topology_state` em `ConflictSet`; `marl_agent_id` e `reward_estimate` em `RDLDecision`.
+3. **A reserva é a Fase 1.** Quando a RDL-N2 não decide, decide a RDL-N1 (TVS/EEVS), com o motivo registrado.
 
-## 1. Princípios Arquiteturais da Sincronização
+## 2. Como a Fase 2 cumpre
 
-A sincronização entre o RDL-N1 (**Fase 1: nível 1 da RDL hierárquica multinível, baseado em regras e políticas**) e o RDL-N2 (**Fase 2: nível 2, política aprendida com restrições**) segue três princípios fundamentais:
+| Item | Como |
+| :-- | :-- |
+| Código do núcleo | dependência do pacote `xapp-rdl-f1`, fixada por commit no `pyproject.toml`; nenhuma cópia do núcleo neste repositório |
+| Ponto de extensão | `CARDLReasoning` e `HierarchicalReasoning` são subclasses do `Reasoning` da Fase 1; `install_reasoning` os põe na `RDLxApp` da Fase 1 |
+| Estado compartilhado | SDL do RIC (DBaaS), como na Fase 1; sem DBaaS, o treino e os testes param |
+| Política A1 | tipo 20002 (`CARDL_Model_Policy`), com esquema definido na Fase 1: liga e desliga o MARL e ajusta a confiança mínima |
+| Reserva | sem checkpoint ou com sha256 divergente, conflito fora do escopo, confiança abaixo de 0,5, inferência acima de 20 ms (`CARDL_TIME_BUDGET_MS`) ou MARL desligado pela A1 |
+| Rastro | cada decisão grava origem (MAPPO ou RDL-N1), família, confiança, latência e motivo da reserva; na malha fechada, isso vai ao `raw/closed_loop_log.jsonl` da Fase 1 |
+| Verificação | `tests/test_cardl.py::test_reserve_gate_latency_within_budget` exige uma decisão em toda chamada; `tests/test_hierarchy.py` cobre o roteamento e o rastro; na Fase 1, `tests/unit/test_closed_loop_n12.py` cobre a integração |
 
-1. **Determinismo em Primeira Linha (Safety-First):**
-   A Fase 1 estabelece as regras invioláveis (*Safety Guards*). A Fase 2 opera sobre o subespaço de ações aprovadas pela Fase 1.
-2. **Invariância do Esquema de Dados Core:**
-   Estruturas fundamentais como `RDLDecision`, `XAppAction`, `ConflictSet` e `PERCEPTION_WINDOW` possuem garantia de compatibilidade estável entre as duas fases.
-3. **Mecanismo de Fallback Automático:**
-   Caso o motor contextual/MARL da Fase 2 sofra estresse temporal ou degradação ($\Delta t > 200\text{ ms}$ ou falha no modelo de IA), o sistema reverte instantânea e autonomamente para a arbitragem por regras TVS/EEVS do RDL-N1 Fase 1.
+## 3. Repositórios
 
----
+| Repositório | Papel |
+| :-- | :-- |
+| `georgebarbosa3090/XApp-RDL-F1` | núcleo, xApps, cenários, malha fechada, bancada NORI, execuções e certificação |
+| `georgebarbosa3090/XApp-RDL-F2` | motor da RDL-N2, ambientes de treino, MAPPO, checkpoints e seleção |
 
-## 2. Contrato de Esquema e Dados Compartilhados
+## 4. Versão anterior
 
-```
-┌──────────────────────────────────────────────────────────┐
-│                   Dados KPM (3GPP / E2)                  │
-└────────────────────────────┬─────────────────────────────┘
-                             │
-                             ▼
-┌──────────────────────────────────────────────────────────┐
-│            PerceptionAgent (Janela 200ms)                 │
-└────────────────────────────┬─────────────────────────────┘
-                             │
-            ┌────────────────┴────────────────┐
-            ▼                                 ▼
-┌───────────────────────┐         ┌───────────────────────┐
-│ ReasoningAgent (F1)   │         │ ContextEngine (F2)    │
-│ TVS/EEVS por regras│         │ MAPPO / GNN Context   │
-└───────────┬───────────┘         └───────────┬───────────┘
-            │                                 │
-            └────────────────┬────────────────┘
-                             │ (Candidato a Ação)
-                             ▼
-┌──────────────────────────────────────────────────────────┐
-│             RefinementAgent (Safety Guards F1)           │
-│   • Budget Max PRB                                       │
-│   • Limites em dBm (TxPower)                             │
-│   • Cooldown Anti-Ping-Pong                              │
-└────────────────────────────┬─────────────────────────────┘
-                             │ (Ação Final Aprovada)
-                             ▼
-┌──────────────────────────────────────────────────────────┐
-│                 E2SM-RC Control Request                  │
-└──────────────────────────────────────────────────────────┘
-```
-
-### Contrato de Dados Python (`src/conflict_types.py`)
-
-| Campo / Tipo | Fase 1 (RDL-N1) | Fase 2 (RDL-N2 Extension) | Garantia de Sincronização |
-| :--- | :--- | :--- | :--- |
-| `XAppAction` | `xapp_id`, `action_type`, `params`, `priority` | + `context_features`, `confidence_score` | Retrocompatível via argumentos opcionais com valor padrão (`None`). |
-| `RDLDecision` | `decision_id`, `selected_action`, `safety_applied` | + `marl_agent_id`, `reward_estimate` | Os novos campos possuem defaults nulos mantendo parsing idêntico. |
-| `ConflictSet` | `conflicting_actions`, `graph` | + `graph_embedding`, `topology_state` | Estrutura de grafo estendida de maneira não-bloqueante. |
-
----
-
-## 3. Matriz de Mapeamento de Fases e Repositórios
-
-| Repositório Git | Nome Oficial | Papel na Arquitetura | Branch de Integração |
-| :--- | :--- | :--- | :--- |
-| `georgebarbosa3090/XApp-RDL-F1` | **XApp-RDL-F1 (RDL-N1)** | Fase 1 congelada, testes de interoperabilidade, benchmarks $S_0\text{--}S_8$, Safety Guards por regra. | `main` |
-| `georgebarbosa3090/XApp-RDL-F2` | **XApp-RDL-F2 (RDL-N2)** | Fase 2 em evolução, treinamento MAPPO, GNN Context Engine, cenários $S_9\text{--}S_{15}$. | `main` / `feature/marl-context` |
-
----
-
-## 4. Checklist de Verificação de Sincronização F1 $\leftrightarrow$ F2
-
-1. [x] **Importação limpa:** `conflict_types.py` importa sem erros em ambos os ambientes.
-2. [x] **Safety Fallback:** Em caso de time-out do agente MARL da Fase 2, o RDL-N1 responde em $\le 200\text{ ms}$.
-3. [x] **Zero Synthetic Evidence:** Ambas as fases aderem estritamente à `provenance_policy.yaml`.
-4. [x] **Normative Profile:** A Fase 1 permanece em `E2AP v02.03` / `KPM v03.00` / `RC v01.03` enquanto a Fase 2 habilita opcionalmente conectores para `Release 5`.
+A versão anterior marcava como verificados itens que não estavam, como a reserva em até 200 ms e uma `provenance_policy.yaml`. Descrevia também um "ContextEngine" com GNN que não existe. Continua no histórico do git.

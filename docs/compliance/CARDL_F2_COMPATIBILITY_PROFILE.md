@@ -1,80 +1,42 @@
-# Perfil de Compatibilidade da Fase 2 — RDL-N2 F2 Compatibility Profile
+# Perfil de compatibilidade da Fase 2 (RDL-N2)
 
-**Projeto:** xApp RDL (Resource and Decision Layer) — Fase 2 (RDL-N2, nível 2 aprendido (MARL com restrições))  
-**Documento:** `CARDL_F2_COMPATIBILITY_PROFILE.md`  
-**Status:** **EM CONSTRUÇÃO / DEFINIÇÃO ESTRATÉGICA (Fase 2 Target)**  
-**Escopo:** Definição formal das versões normativas, especificações O-RAN ALLIANCE Release 5, aprendizado por reforço multiagente (MAPPO/MARL), motores de contexto (Knowledge Graph) e cenários avançados $S_9 \dots S_{15}$ para a Fase 2.
+Situação em 2026-12-15, conferida no código e no CI da `main` (`5796254`).
 
----
+## 1. Relação com a Fase 1
 
-## 1. Visão Geral e Relação com a Fase 1 (RDL-N1)
+A Fase 2 é uma camada sobre a RDL-N1, não uma xApp à parte:
 
-A Fase 2 (**RDL-N2**) expande a camada de mediação por regras congelada na Fase 1 (**RDL-N1**) introduzindo cognição contextual, grafos de conhecimento (*Knowledge Graphs - KG*) e Aprendizado por Reforço Multiagente (**MAPPO / GNN**).
+- **Dependência.** O núcleo da Fase 1 é instalado como pacote (`xapp-rdl-f1[oran]`, fixado por commit no `pyproject.toml`, hoje `609a8d31`). Na malha fechada, o orquestrador da Fase 1 lê o código da Fase 2 de `RDL_F2_ROOT`, e o manifesto de cada execução grava o commit das duas fases.
+- **Barreira de segurança.** Toda ação escolhida pela RDL-N2 passa pelo `Refinement` / Safety Guard da Fase 1 (limites físicos, histerese, limite de frequência por alvo) e é recusada se violá-lo.
+- **Reserva.** Sem modelo, fora do escopo, com confiança baixa ou fora do orçamento de tempo, decide a RDL-N1 ([docs/01](../01_arquitetura_e_modelagem.md) §3).
+- **Versões O-RAN.** As da Fase 1 (E2AP, E2SM-KPM, E2SM-RC, O-RAN SC): ver [`../e2/version-matrix.md`](../e2/version-matrix.md). A Fase 2 não tem codec nem conexão E2 próprios.
 
-$$\boxed{\text{Fase 1 (RDL-N1, regras e políticas)} \quad \xrightarrow[\text{Contrato de Segurança}]{} \quad \text{Fase 2 (RDL-N2, nível 2 aprendido (MARL com restrições))}}$$
+## 2. Portões F2-G0 a F2-G12
 
-- A Fase 1 provê o **lower bound** de segurança física (Safety Guards por regra, mitigação contra estouro de PRBs, anti-ping-pong e limites de potência em dBm).
-- A Fase 2 atua sobre o espaço de soluções viáveis refinado pela Fase 1, otimizando a distribuição de recursos sob incerteza temporal e cenários dinâmicos complexos.
+| Portão | Critério | Situação |
+| :-- | :-- | :-- |
+| F2-G0 | Nenhum dado sintético apresentado como evidência | cumprido: os dados sintéticos saíram em 2026-11-10 ([SANEAMENTO](../SANEAMENTO_20261110.md)). O treino declara `publication_eligible: false`, porque o ambiente é um substituto calibrado. O auditor de dados sintéticos roda na Fase 1, não aqui |
+| F2-G1 | Testes | 55 passam no CI (2026-12-15), contra o DBaaS real do RIC (`ric-plt-dbaas` 0.6.4) e com PyTorch CPU |
+| F2-G2 | Reprodutibilidade | cumprido: `set_determinism`; um segundo treino da semente 101 deu o mesmo sha256 ([docs/15](../15_treino_mappo_calibrado.md) §4) |
+| F2-G3 | Codificação dos arquivos sem BOM | não reavaliado depois de 2026-11-10 |
+| F2-G4 | Constantes RMR / E2AP | obsoleto: o transporte é o da Fase 1 |
+| F2-G5 | Dimensões do espaço MARL | substituído: as dimensões vêm do ambiente e são gravadas no checkpoint (`Dims`; família A: 2 agentes, 19 observações, 4 ações) |
+| F2-G6 | RMR em dry-run | obsoleto: o transporte é o da Fase 1 |
+| F2-G7 | Proveniência | cumprido no treino: cada `training_manifest.json` grava os commits das duas fases e o sha256 da curva de calibração e do checkpoint. O motor confere o sha256 ao carregar |
+| F2-G8 | Tipagem (pyright) | não verificado: o CI atual não roda pyright |
+| F2-G9 | API do MARL | substituído: a API é `CARDLReasoning` / `HierarchicalReasoning` sobre o `Reasoning` da Fase 1 |
+| F2-G10 | Sincronia F1↔F2 | cumprido pela dependência fixada por commit e pelos testes da Fase 2 contra ela; a malha fechada da Fase 1 carrega a Fase 2 com commit e sha256 no manifesto |
+| F2-G11 | Treino com checkpoint carregado na inferência | cumprido no ambiente calibrado: MAPPO treinado (3 sementes, 2000 episódios), seleção por critério fixado e checkpoint `bbbef58d…` carregado na malha fechada. Falta evidência de RAN (validação pré-registrada) |
+| F2-G12 | Blueprint OpenRAN@Brasil v3 | não validado |
 
----
+O workflow `CI-Scientific-Readiness - RDL-N2 F2` falha de propósito enquanto não houver treino elegível para publicação e afirmações C1–C6 verificadas ([`specs/claims.yaml`](../../specs/claims.yaml)).
 
-## 2. Parâmetros do RDL-N2 F2 Profile
+## 3. Versão anterior
 
-```yaml
-profile_name: "RDL-N2 F2 Compatibility Profile"
-status: "ACTIVE_EVOLUTION"
-phase1_compatibility_layer: "RDL-N1 Core 1.1.x (Rule- and Policy-Based Safety Fallback)"
-e2ap_target_version: "v03.01"
-e2sm_kpm_target_version: "v08.00"
-e2sm_rc_target_version: "v10.00"
-oran_sc_release_target: "Empirically Validated Release (Post-J)"
-ns3_version: "3.48"
-lena_version: "v5.1"
-nori_commit: "9b64c12"
-decision_window_ms: 200
-marl_algorithm: "MAPPO (Multi-Agent PPO) + GNN Context Engine"
-target_scenarios: "S9 a S15 (NTN, UAV, V2X, IIoT, ISAC)"
-```
+A versão de 2026-11-10 descrevia metas que não foram seguidas:
+- E2AP v03.01, KPM v08.00 e RC v10.00;
+- MAPPO com GNN;
+- 6 agentes e 60 observações;
+- `nori_commit: 9b64c12`, que não existe no NORI oficial.
 
----
-
-## 3. Matriz de Evolução de Especificações Normativas
-
-| Componente | Fase 1 (RDL-N1 Frozen) | Fase 2 (RDL-N2 Target) | Escopo de Expansão no RDL-N2 |
-| :--- | :---: | :---: | :--- |
-| **E2AP** | `v02.03` | `v03.01` | Suporte a mensagens estendidas de controle e tratamento robusto de erros. |
-| **E2SM-KPM** | `v08.00` | Mapeamento de KPIs 3GPP 28.552 estendidos, fatias dinâmicas e telemetria NTN/V2X. |
-| **E2SM-RC** | `v01.03` | `v10.00` | Estilos adicionais de controle, MIMO massivo, beamforming dinâmico e handover guiado por contexto. |
-| **Cognição** | Regras TVS/EEVS | MAPPO + GNN + KG | Arbitragem aprendida e otimização contextual de utilidade multiobjetivo. |
-| **Cenários** | $S_0 \dots S_8$ | $S_9 \dots S_{15}$ | Redes não-terrestres (NTN), drones (UAV), veículos (V2X), IIoT de ultra-baixa latência e ISAC. |
-
----
-
-## 4. Garantia de Retrocompatibilidade e Não-Contaminação
-
-1. **Separação Estrita de Repositórios e Branches:**
-   - O código principal da Fase 1 reside em `XApp-RDL-F1` (`georgebarbosa3090/XApp-RDL-F1`).
-   - O código de exploração MARL da Fase 2 reside em `XApp-RDL-F2` (`georgebarbosa3090/XApp-RDL-F2`).
-2. **Safety Guard Barrier:**
-   - Em nenhuma hipótese uma política MARL da Fase 2 pode violar as restrições impostas pelo `RefinementAgent` da Fase 1.
-   - Qualquer ação proposta pelo modelo MARL que falhe na verificação por regra do `RefinementAgent` é rejeitada ou ajustada (*clamped*) para o valor seguro.
-
----
-
-## 5. Portões de Qualidade e Conformidade Estrita (F2-G0 .. F2-G12)
-
-| Portão | Nome do Portão | Descrição do Critério de Aceitação Normativo | Status de Maturidade |
-| :--- | :--- | :--- | :---: |
-| **F2-G0** | Zero Sintético | Zero dados sintéticos em publicação; proveniência validada por hash SHA-256 (`check_no_synthetic_results.py`). | **Firewall reforçado em 2026-11-10** (padrões `randn`/`randint`/`choice`, PCAP montado, PDUs textuais); estava falhando antes do saneamento. Proveniência científica: **sem dados elegíveis** |
-| **F2-G1** | Cobertura de Testes | Suíte de testes unitários e de integração. | **111 passam, 2 pulados** (2026-11-10, Python 3.10, Windows); cobertura de `src/` medida: **79 %** (o limite de 85 % nunca foi atingido; CI ajustado para 75 %) |
-| **F2-G2** | Reprodutibilidade Estrita | Inicializações reprodutíveis e sementes fixadas para reprodutibilidade. | **UNIT_VALIDATED** |
-| **F2-G3** | Integridade de Codificação | Ausência total de caracteres UTF-8 BOM (`U+FEFF`) no código-fonte. | **IMPLEMENTED** |
-| **F2-G4** | Constantes RMR / E2AP | RMR Message Types alinhados com E2AP v03.01 (12040 REQ, 12041 ACK, 12042 FAIL). | **IMPLEMENTED** |
-| **F2-G5** | Dimensões MARL Canônicas | Dimensões unificadas do espaço MARL (6 agentes, 60 observações, 7 ações). | **IMPLEMENTED** |
-| **F2-G6** | RMR Resiliente e Dry-Run | Respeito estrito a `control.dry_run`, tratamento APER raw e sem leak em dry-run. | **LOCALLY_INTEGRATED** |
-| **F2-G7** | Proveniência E2AP/E2SM | Rastreabilidade dos provedores de protocolo com validação de manifesto. | **LOCALLY_INTEGRATED** |
-| **F2-G8** | Tipagem Estrita e Pyright | Código limpo sem exceções de importação ou erros de tipagem. | **NÃO VERIFICADO** (`run_pyright_check.py` nunca existiu; pyright roda no CI só como informativo) |
-| **F2-G9** | Conformidade de API MARL | Assinaturas de métodos unificadas em `MAPPOAgent` e `MAPPOCoordinator`. | **IMPLEMENTED** |
-| **F2-G10** | Sincronização F1-F2 | Validação automatizada e sincronia bidirecional entre RDL-N1 F1 e RDL-N2 F2. | **NÃO IMPLEMENTADO** (o código da F2 é anterior às correções da F1; o script de verificação nunca existiu) |
-| **F2-G11** | Convergência MARL | Manifesto de treinamento e salvamento de checkpoints (`actor.pt`, `training_manifest.json`). | **Só teste de fumaça** (ruído aleatório, `publication_eligible: false`, sem PyTorch); a inferência não carrega checkpoint |
-| **F2-G12** | Blueprint OpenRAN-BR v3 | Compatibilidade com o perfil OpenRAN@Brasil Blueprint v3. | **NÃO VALIDADO** (manifestos para k3d local; nada executado no testbed) |
+Ela registrava também o estado dos portões naquela data. Continua no histórico do git.

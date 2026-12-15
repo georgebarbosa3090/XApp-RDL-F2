@@ -1,243 +1,68 @@
-# Volume 03: Taxonomia de Conflitos Multi-xApp e Portfólio de Cenários (S0 a S15)
-
-> **Aviso de saneamento (2026-11-10).** Este documento foi escrito quando o repositório guardava execuções sintéticas. Valores de desempenho, latência, energia ou SLA citados aqui **não têm evidência elegível**, e links para `docs/04`, `07`, `11`–`13`, `docs/auditoria/`, `docs/figures/fig_*`, `reports/figures/` e `experiments/results/` apontam para arquivos removidos (preservados no histórico do git). Ver [SANEAMENTO_20261110.md](SANEAMENTO_20261110.md).
-
-> **Portal da Documentação Oficial (xApp-RDL):**  
-> **Fase 1 (RDL-N1) & Fase 2 (RDL-N2) — 14 Volumes Canônicos:**  
-> **[01. Arquitetura](01_arquitetura_e_modelagem.md)** | **[02. Deploy & Simulação](02_guia_operacional_deploy_e_simulacao.md)** | **[03. Taxonomia & Cenários](03_taxonomia_de_conflitos_e_cenarios.md)** | **[04. Relatório Científico Mestre](04_relatorio_cientifico_mestre_rdl.md)** | **[05. Auditoria & Conformidade](05_auditoria_e_conformidade_oran.md)** | **[06. Roadmap 6G](06_roadmap_e_pesquisa_futura_6g.md)** | **[07. Resultados S0–S15](07_relatorio_resultados_simulacao_baselines_hrdl_cardl.md)** | **[08. Estado da Arte](08_estado_da_arte_governanca_conflitos_xapp_rdl_2020_2026.md)** | **[09. Protocolo Periódico](09_protocolo_execucao_simulacoes_validacao_periodico.md)** | **[10. Plano Melhorias](10_analise_profunda_e_plano_de_melhorias_estrategicas.md)** | **[11. FlowMonitor S0–S15](11_relatorio_experimental_ns3_flowmonitor_s0_s15.md)** | **[12. Demo F1 RDL-N1](12_relatorio_demonstracao_rica_closed_loop_fase1_hrdl.md)** | **[13. Demo F2 RDL-N2](13_relatorio_demonstracao_rica_closed_loop_fase2_cardl.md)** | **[14. Matriz Publicações](14_plano_editorial_estrategico_matriz_publicacoes_2026_2028.md)**
-
----
-
-## 1. Taxonomia Unificada de Conflitos em Open RAN
-
-A desagregação do plano de controle no Near-RT RIC permite que múltiplas xApps operem de forma autônoma sobre a mesma infraestrutura de rádio. Esta coexistência engendra 5 classes fundamentais de conflitos:
-
-```
-                              ┌─────────────────────────────────────────┐
-                              │     TAXONOMIA DE CONFLITOS O-RAN        │
-                              └────────────────────┬────────────────────┘
-                                                   │
-         ┌───────────────────┬─────────────────────┼─────────────────────┬───────────────────┐
-         │                   │                     │                     │                   │
-┌────────▼────────┐ ┌────────▼────────┐   ┌────────▼────────┐   ┌────────▼────────┐ ┌────────▼────────┐
-│ Conflito Direto │ │Conflito Indireto│   │Conflito Implíct.│   │Conflito Temporal│ │ Conflict Storm  │
-│(Mesmo Parâmetro)│ │(Coupled Slices) │   │(Grafo Semântico)│   │ (Ping-Pong/Osc) │ │(Carga > 50 act/s│
-└─────────────────┘ └─────────────────┘   └─────────────────┘   └─────────────────┘ └─────────────────┘
-```
-
-### 1.1. Conflito Direto (Direct Collision)
-Ocorre quando duas ou mais xApps emitem solicitações simultâneas para alterar o mesmo parâmetro de rádio no mesmo nó (`cell_id`) com valores incompatíveis.
-- **Exemplo Clássico:** *xSlice* solicita `PRB_QUOTA = 80%` para a fatia URLLC enquanto *Energy Saving* solicita `PRB_QUOTA = 30%` ou corte de potência para a mesma célula.
-- **Resolução RDL-N1:** Arbitragem por regras ponderada pela criticidade de SLA (TVS/EEVS) com aplicação de *Safety Guards*.
-
-### 1.2. Conflito Indireto (Indirect / Coupled Conflict)
-Ocorre quando xApps atuam em parâmetros formalmente distintos, mas que compartilham o mesmo gargalo físico de canal ou interferem no mesmo KPI.
-- **Exemplo Clássico:** *Traffic Steering* migra UEs para uma célula vizinha para aliviar carga, provocando saturação oculta de buffer RLC e elevação do atraso HOL em fatias URLLC pré-existentes.
-- **Resolução RDL-N2:** Modelagem contextual com inferência de dependência de fatias e utilidade conjunta Shapley.
-
-### 1.3. Conflito Implícito e Semântico (Semantic / Implicit Conflict)
-Ocorre quando parâmetros de camadas diferentes possuem correlação cruzada não óbvia (e.g., tilt elétrico de antena *RET* vs limiares de handover *A3-Offset*).
-- **Resolução RDL-N2:** Rastreamento estrutural via Grafo de Conhecimento (*Knowledge Graph*) e embeddings relacionais.
-
-### 1.4. Conflito Temporal (Parameter Flipping / Ping-Pong)
-Ocorre quando o fechamento de malha reativo induz um ciclo infinito de decisões opostas entre xApps antagônicas ($40\% \to 70\% \to 40\% \to 70\%$).
-- **Resolução RDL-N1:** Introdução de janela de resfriamento proativa (*Cooling Window* $\ge 1000\text{ ms}$) e memória de estados.
-
-### 1.5. Tempestade de Conflitos (Conflict Storm)
-Ocorre sob sobrecarga extrema da interface de controle ($\ge 50\text{ propostas/s}$), demandando agregação em lote, filas de prioridade e poda computacional para evitar saturação do Near-RT RIC.
-
----
-
-## 2. Portfólio Completo de Cenários Experimentais (S0 a S15)
-
-A suíte experimental engloba 16 cenários modelados no simulador ns-3.48 / 5G-LENA / NORI:
-
-| Cenário ID | Denominação do Cenário | Classe de Conflito | xApps Envolvidas | Parâmetros de Rádio Impactados | Topologia / Ambiente |
-| :---: | :--- | :--- | :--- | :--- | :--- |
-| **S0** | Baseline Pass-Through | Sem Conflito | Single xApp | Operação nominal em linha de base | Macrocell Urbana (30 UEs) |
-| **S1** | Colisão Direta de PRB | Direto | xSlice × Energy Saving | `PRB_QUOTA` (URLLC vs eMBB) | Macrocell Tri-Setor (100 MHz) |
-| **S2** | Trade-Off Potência vs QoS | Direto / Indireto | Energy Saving × QoS | `TX_POWER` vs `MCS_TARGET` | Microcélula Urbana Densa |
-| **S3** | Multi-Slice TVS Coupling | Indireto | xSlice (URLLC) × xSlice (eMBB) | Particionamento de Recursos BWP | Corredor com 2 Células |
-| **S4** | Traffic Steering vs Green RAN | Indireto / Semântico| Traffic Steering × Energy Saving | `HANDOVER_TRIGGER` vs `TX_POWER` | Hotspot Urbano + Célula Small |
-| **S5** | Ping-Pong Temporal Cíclico | Temporal | xSlice × Energy Saving | Oscilação contínua de `PRB_QUOTA` | Célula com Carga Dinâmica |
-| **S6** | Conflict Storm (Sobrecarga) | Concorrência Extrema| 5 xApps Sintéticas | 50 propostas simultâneas por segundo | Macrocell sob Carga Máxima |
-| **S7** | Injeção de Falhas na Interface E2 | Resiliência E2 | xApp RDL × E2 Termination | Timeouts SCTP e perda de ACK | Enlace E2 Degradado / Falhas |
-| **S8** | Closed-Loop Co-Simulação NORI | Malha Fechada E2 | xApp RDL × Agente E2 C++ | Telemetria KPM $\leftrightarrow$ Controle RC | Co-Simulação ns-3 + RIC |
-| **S9** | Handover Orbital NTN | Doppler / Mobilidade | NTN Mobility × QoS | Compensação Doppler e Handover LEO | Constelação Satélite LEO 600km |
-| **S10** | Enxame de VANTs Conectados | Restrição de Energia| UAV Trajectory × Energy | Potência de Transmissão e Bateria UAV | Cobertura em Estádio / Eventos |
-| **S11** | Pelotão V2X em Rodovia | Ultra-Baixa Latência| V2X Safety × Platoon Mgmt | Sidelink / Latência $< 5\text{ ms}$ | Rodovia Inteligente (120 km/h) |
-| **S12** | IIoT / TSN Jitter Zero | Sincronismo Crítico | TSN Slicing × Industrial QoS | Escalonamento de Slots com Latência Limitada | Fábrica Inteligente / Robótica |
-| **S13** | SAGIN Resgate em Desastres | Multi-Domínio | Space-Air-Ground Federation | Alocação Híbrida Satélite-UAV-Terrestre | Zona de Catástrofe / Emergência |
-| **S14** | ISAC Radar vs Comunicações | Interferência Espectral| ISAC Sensing × eMBB Comm | Forma de Onda Compartilhada e Feixes | Campo Agrícola / Sensoriamento |
-| **S15** | 6G Dense Smart City & Zero-Trust| Concorrência 6G / Rogue| Security Guard × Rogue xApp | Quarentena, Beamforming e Slicing | Cidade Inteligente Hiperconectada |
-
----
-
-## 3. Detalhamento e Figuras de Topologia dos Cenários (S0 a S15)
-
-### 3.1. Cenário S0: Linha de Base sem Conflito (Pass-Through)
-- **Descrição:** Operação nominal com uma única xApp ativa, servindo como referência de capacidade e latência pura do pipeline ns-3 + 5G-LENA.
-- **Dinâmica:** Nenhuma colisão de parâmetros; a RDL opera em modo pass-through transparente.
-- **Resultado:** medido nas campanhas da Fase 1 (pré-registro 11); o valor que estava aqui não vinha de uma execução e foi retirado em 2026-12-15.
-
-![Topologia do Cenário S0 - Linha de Base Nominal](figures/02_cenarios_e_topologias/s0_topologia_espacial_plano_2d.png)
-
----
-
-### 3.2. Cenário S1: Conflito Direto de Cotas de PRB (EEVS)
-- **Descrição:** Disputa direta pelo recurso `PRB_QUOTA` entre a xApp de QoS (solicitando 80% para URLLC) e a xApp de Eficiência Energética (solicitando 30%).
-- **Dinâmica do Conflito:** Sem coordenação (B0), ocorrem colisões que degradam o SLA da fatia URLLC.
-- **Resolução RDL-N1:** A RDL-N1 arbitra a cota entre as duas propostas, com prioridade para o SLA da URLLC. Os valores medidos estão nas campanhas da Fase 1 (pré-registro 11).
-
-![Topologia do Cenário S1 - Conflito Direto de Cotas de PRB (EEVS)](figures/02_cenarios_e_topologias/s1_eevs_energy_vs_qos_dark.png)
-
----
-
-### 3.3. Cenário S2: Trade-Off Potência vs QoS (TVS)
-- **Descrição:** A xApp de Economia de Energia solicita redução drástica da potência de transmissão (`TX_POWER = 10 dBm`) enquanto a xApp de QoS exige manutenção de alto MCS para garantir vazão.
-- **Dinâmica do Conflito:** A redução excessiva de potência colapsa o SINR dos UEs de borda e eleva o BLER.
-- **Resolução RDL-N1:** O *Safety Guard* impõe um piso de potência que preserva o MCS dos UEs de borda. Os valores medidos estão nas campanhas da Fase 1.
-
-![Topologia do Cenário S2 - Trade-Off de Potência de Transmissão vs QoS (TVS)](figures/02_cenarios_e_topologias/s2_tvs_traffic_steering_dark.png)
-
----
-
-### 3.4. Cenário S3: Conflito Indireto Multi-Slice (TVS Coupling)
-- **Descrição:** Ações simultâneas em fatias eMBB e URLLC concorrem pelo mesmo bloco BWP compartilhado no escalonador `NrMacSchedulerOfdmaPF`.
-- **Dinâmica do Conflito:** A elevação de vazão em eMBB provoca acúmulo de pacotes no buffer RLC e degrada o atraso HOL da fatia URLLC.
-- **Resolução RDL-N1:** Arbitragem com prioridade estrita de SLA para URLLC e particionamento dinâmico de PRBs, para manter a latência da URLLC dentro do SLA.
-
-![Topologia do Cenário S3 - Acoplamento Multi-Slice e Traffic Steering](figures/02_cenarios_e_topologias/s3_multi_slice_traffic_steering.png)
-
----
-
-### 3.5. Cenário S4: Traffic Steering vs Green RAN
-- **Descrição:** A xApp de Traffic Steering migra UEs para uma célula secundária visando balanceamento, enquanto a xApp Green RAN tenta colocar a mesma célula em modo sleep.
-- **Dinâmica do Conflito:** A célula secundária recebe ordens contraditórias de admissão de usuários e desligamento de transmissores de rádio.
-- **Resolução RDL-N1:** Coordenação semântica que bloqueia o modo sleep até a conclusão e consolidação do fluxo de handover.
-
-![Topologia do Cenário S4 - Traffic Steering vs Green RAN](figures/02_cenarios_e_topologias/s4_topologia_espacial_plano_2d.png)
-
----
-
-### 3.6. Cenário S5: Ping-Pong Temporal e Supressão de Churn
-- **Descrição:** Retroalimentação reativa entre duas xApps que alternam periodicamente comandos antagônicos ($40\% \leftrightarrow 70\%$) a cada 200 ms.
-- **Dinâmica do Conflito:** Gera oscilação contínua de parâmetros (*Action Churn*), induzindo instabilidade crônica de rádio e jitter de fila.
-- **Resolução RDL-N1:** A introdução da *Cooling Window* estabiliza a decisão e reduz o *churn* e as reversões; os valores medidos estão nas campanhas da Fase 1.
-
-![Topologia do Cenário S5 - Supressão de Ping-Pong e Instabilidade Temporal](figures/02_cenarios_e_topologias/s5_topologia_espacial_plano_2d.png)
-
----
-
-### 3.7. Cenário S6: Tempestade de Conflitos (Conflict Storm)
-- **Descrição:** Injeção de alta carga na interface de controle ($\ge 50\text{ propostas/s}$) geradas por 5 xApps sintéticas simultâneas.
-- **Dinâmica do Conflito:** Saturação de filas de controle no Near-RT RIC e risco de atraso excessivo de processamento ($T_{decision} > 10\text{ ms}$).
-- **Resolução RDL-N1:** Agrupamento em micro-lotes (*batch aggregation*), e poda de comandos redundantes. O tempo de decisão medido está nas campanhas da Fase 1.
-
-![Topologia do Cenário S6 - Tempestade de Conflitos e Sobrecarga de Controle](figures/02_cenarios_e_topologias/s6_topologia_espacial_plano_2d.png)
-
----
-
-### 3.8. Cenário S7: Injeção de Falhas e Degradação de Canal 5G-Adv MIMO
-- **Descrição:** Injeção de falhas na interface de controle E2 (timeouts SCTP, perda de ACKs) combinada com sobreposição de canais multi-portadora MIMO.
-- **Dinâmica:** Queda de conexões E2AP e perda de telemetria KPM em tempo real.
-- **Resolução RDL-N1:** Ativação automática de fallback por regras (*Safety Guard Invariant*), garantindo **UnsafeApplied ≡ 0**.
-
-![Topologia do Cenário S7 - Resiliência a Falhas E2 e Canal Multicarrier MIMO](figures/02_cenarios_e_topologias/s7_5ga_multicarrier_mimo_dark.png)
-
----
-
-### 3.9. Cenário S8: Closed-Loop NORI e Coexistência 6G ISAC
-- **Descrição:** Validação do circuito fechado integral com o agente E2 NORI em C++ operando sob telemetria de sensoriamento ambiental e radar ISAC.
-- **Dinâmica:** Coexistência espectral entre sinais de comunicação 5G NR e feixes de radar de sensoriamento urbano.
-- **Resolução RDL-N1:** Otimização conjunta de subportadoras e alocação dinâmica de potência entre feixes de comunicação e sensoriamento.
-
-![Topologia do Cenário S8 - Malha Fechada NORI e Coexistência ISAC 6G](figures/02_cenarios_e_topologias/s8_6g_isac_sensing_dark.png)
-
----
-
-### 3.10. Cenário S9: Handover Orbital em Redes Não-Terrestres (NTN)
-- **Descrição:** Conectividade direta via satélites LEO orbitando a 600 km de altitude sob velocidade orbital de 7,5 km/s.
-- **Dinâmica:** Desvios Doppler severos ($\pm 40\text{ kHz}$) e janelas ultracurtas de visibilidade de satélite exigindo handovers frequentes.
-- **Resolução RDL-N1:** Predição orbital por efemérides e pré-alocação de recursos de rádio antes da troca de feixe satelital.
-
-![Topologia do Cenário S9 - Handover Orbital e Conectividade Não-Terrestre NTN](figures/02_cenarios_e_topologias/s9_ntn_orbital_handover.png)
-
----
-
-### 3.11. Cenário S10: Enxame de VANTs Conectados em Eventos Massivos
-- **Descrição:** Cobertura temporária em estádio de futebol provida por enxame de Drones/UAVs atuando como gNodeBs aéreas.
-- **Dinâmica:** Restrições severas de bateria dos UAVs em conflito com a demanda explosiva de tráfego de vídeo dos espectadores.
-- **Resolução RDL-N1:** Balanceamento ótimo entre potência de rádio e consumo energético para maximizar o tempo de voo e manter SLAs de vídeo.
-
-![Topologia do Cenário S10 - Enxame de VANTs e Cobertura Aérea Dinâmica](figures/02_cenarios_e_topologias/s10_uav_swarm_stadium_coverage.png)
-
----
-
-### 3.12. Cenário S11: Pelotão de Veículos Autônomos em Rodovia (V2X)
-- **Descrição:** Comunicação veicular cooperativa (V2V / V2I) em rodovia a 120 km/h com formação de pelotões (*platooning*).
-- **Dinâmica:** Tempestades de handover e disputa de espectro Sidelink para mensagens críticas de segurança CAM/DENM ($< 5\text{ ms}$).
-- **Resolução RDL-N1:** Priorização estrita de pacotes de controle veicular com reserva instantânea de recursos em nós de borda.
-
-![Topologia do Cenário S11 - Pelotão Veicular V2X e Prevenção de Tempestade de Handover](figures/02_cenarios_e_topologias/s11_v2x_highway_pingpong_storm.png)
-
----
-
-### 3.13. Cenário S12: Automação Industrial IIoT com Jitter Zero (TSN Slicing)
-- **Descrição:** Ambiente fabril com braços robóticos sincronizados via Time-Sensitive Networking (TSN) e fatias industriais dedicadas.
-- **Dinâmica:** Requisito intransigente de jitter nulo ($\sigma_{\text{delay}} < 0,1\text{ ms}$) em coexistência com tráfego de telemetria industrial.
-- **Resolução RDL-N1:** Escalonamento de slots com latência limitada de tempo (mini-slots NR) com isolamento estrito de fatias.
-
-![Topologia do Cenário S12 - Indústria 4.0 e Slicing TSN com Jitter Zero](figures/02_cenarios_e_topologias/s12_iiot_zero_jitter_robotic_slicing.png)
-
----
-
-### 3.14. Cenário S13: Resgate em Desastres Naturais com Federação SAGIN
-- **Descrição:** Rede integrada Espaço-Ar-Terra (SAGIN) operando em área de catástrofe com infraestrutura terrestre colapsada.
-- **Dinâmica:** Roteamento heterogêneo entre satélites LEO, drones de resgate e equipes em solo disputando canais de emergência.
-- **Resolução RDL-N1:** Arbitragem multi-domínio que assegura vazão para comunicações críticas de salvamento.
-
-![Topologia do Cenário S13 - Resgate em Catástrofes e Federação SAGIN Multi-Domínio](figures/02_cenarios_e_topologias/s13_disaster_rescue_heterogeneous_mesh.png)
-
----
-
-### 3.15. Cenário S14: Agricultura Inteligente e Sensoriamento Ambiental
-- **Descrição:** Monitoramento agrícola em larga escala combinando conectividade de sensores de solo (mMTC) com sensoriamento radar ISAC.
-- **Dinâmica:** Conflito de coexistência espectral entre feixes de radar e transmissões intermitentes de sensores de baixa potência.
-- **Resolução RDL-N1:** Coordenação temporal que aloca janelas ortogonais para radar e comunicação sem degradação de alcance.
-
-![Topologia do Cenário S14 - Agricultura Inteligente 4.0 e Sensoriamento ISAC](figures/02_cenarios_e_topologias/s14_rural_agriculture_sensing.png)
-
----
-
-### 3.16. Cenário S15: Cidade Inteligente 6G Hiperconectada e Zero-Trust
-- **Descrição:** Ambiente urbano denso com centenas de xApps de terceiros concorrendo por recursos e presença de xApps maliciosas (*Rogue xApps*).
-- **Dinâmica:** Tentativas de injeção de parâmetros de rádio inválidos e sequestro de canais de controle.
-- **Resolução RDL-N1:** Detecção estatística e quarentena imediata de comandos maliciosos via *Sandbox Zero-Trust*, preservando a integridade da rede.
-
-![Topologia do Cenário S15 - Governança Cross-Tier 6G e Sandbox Zero-Trust](figures/02_cenarios_e_topologias/s15_6g_cross_tier_governance_dark.png)
-
----
-
-## 4. Integração com xApps de Referência Abertas
-
-A camada RDL é validada contra 3 xApps de código aberto consolidadas na literatura O-RAN:
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                          xApps DE REFERÊNCIA ABERTAS                        │
-├──────────────────────────┬──────────────────────────┬───────────────────────┤
-│ xSlice (QoS & Slicing)   │ Energy Saving (GreenRAN) │ Traffic Steering (TS) │
-│ Repositório:             │ Repositório:             │ Repositório:          │
-│ peihaoY/xslice-oran      │ Orange / ns-O-RAN-flexric│ o-ran-sc/ric-app-ts   │
-├──────────────────────────┼──────────────────────────┼───────────────────────┤
-│ Solicita: PRB_QUOTA      │ Solicita: TX_POWER / SLEEP│ Solicita: HANDOVER   │
-│ Prioridade: 90 (Alta)    │ Prioridade: 65 (Média)   │ Prioridade: 80 (Alta) │
-└──────────────────────────┴──────────────────────────┴───────────────────────┘
-```
-
----
-
-## 5. Distribuição e classificação de conflitos
-
-Esta seção trazia uma tabela de incidência, severidade, tempo de mitigação e acurácia de um classificador por classe de conflito, e uma matriz de confusão. Os arquivos citados como fonte (`empirical_conflict_distribution.csv` e `classification_prediction_metrics.csv`) e a figura nunca estiveram no repositório, e não há execução que sustente esses números; por isso foram retirados em 2026-12-15. As distribuições medidas vêm das campanhas em malha fechada da Fase 1 (pré-registro 11) e da avaliação da RDL-N2 no README.
+# 03 — Conflitos e cenários, vistos pela RDL-N2
+
+A definição dos tipos de conflito e dos cenários é a da Fase 1, que roda as simulações: [docs/03 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/03_cenarios_e_conflitos.md). Este documento resume o que importa para a Fase 2:
+- que conflitos existem;
+- em que cenários aparecem;
+- quais deles a RDL-N2 consegue decidir hoje.
+
+## 1. Tipos de conflito (Fase 1)
+
+| Tipo | O que é | Exemplo | Quem decide hoje |
+| :-- | :-- | :-- | :-- |
+| Direto | duas xApps pedem valores diferentes para o mesmo parâmetro do mesmo nó | teto de PRB de 75 % contra 30 % | RDL-N1 (TVS); na RDL-N2, o MAPPO quando é teto de PRB (família A) |
+| Indireto | parâmetros diferentes do mesmo nó que afetam os mesmos KPIs | redução de potência junto com reserva de PRB | RDL-N1 (EEVS) |
+| Entre células | ações em nós diferentes que interferem entre si | handover para uma célula que outra xApp desliga | RDL-N1 (EEVS e regras entre células) |
+| Temporal | alternância de valores no mesmo alvo | ping-pong de handover | RDL-N1 (histerese de 1 s e proteção de ping-pong) |
+| Ação insegura | valor fora dos limites físicos | 60 dBm, PRB de 150 % | Safety Guard da Fase 1, antes da arbitragem |
+| Implícito | o KPM contradiz uma ação já confirmada | | governança da Fase 1 |
+
+O roteador da Fase 2 manda à RDL-N2 os conflitos de alta complexidade (indiretos, entre células, recorrentes). A RDL-N2 decide pelo MAPPO só os que estão no escopo de uma política selecionada. Os outros voltam à RDL-N1 com o motivo registrado ([docs/01](01_arquitetura_e_modelagem.md) §3 e §6).
+
+## 2. Cenários
+
+Todos rodam no ns-3.48 com 5G-LENA, em malha fechada pela Fase 1. A exceção é o S8, que roda na bancada NORI com E2 real até o Near-RT RIC. As topologias estão nas figuras da Fase 1 (geradas da configuração dos cenários):
+- [S0–S8](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/figures/02_cenarios_e_topologias/topologias_s0_s8_claro.png);
+- [S9–S15, G1 e G2](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/figures/02_cenarios_e_topologias/topologias_fase2_s9_s15_g1_g2_claro.png).
+
+| Id | Situação | Conflito principal |
+| :-: | :-- | :-- |
+| S0 | 2 gNBs, 30 UEs, sem conflito | controle |
+| S1 | 1 gNB saturado | teto de PRB: xSlice contra Energy Saving (direto) |
+| S2 | macro e small cell, fatias URLLC, eMBB e mMTC | teto de PRB contra handover (indireto) |
+| S3 | 2 gNBs próximos | potência alta contra potência baixa na mesma célula |
+| S4 | macro e small cell | handover para a small cell contra Energy Saving reduzindo a potência dela (entre células) |
+| S5 | 2 gNBs, UEs no meio | ping-pong de handover entre Traffic Steering e Load Balancer |
+| S6 | 4 gNBs | tempestade: cinco xApps disputando PRB e potência |
+| S7 | 2 gNBs | xApp maliciosa (60 dBm, PRB de 150 %) contra propostas legítimas |
+| S8 | bancada NORI, 1 gNB | teto de PRB direto, com E2 real |
+| S9 | NTN, 2 feixes LEO | handover para um feixe contra o desligamento dele |
+| S10 | gNB em UAV | handover para o UAV contra redução de potência para poupar bateria |
+| S11 | rodovia, 3 gNBs | ping-pong de handover a 120 km/h |
+| S12 | fábrica (IIoT), 1 gNB | teto de PRB direto |
+| S13 | desastre rural, 3 gNBs | falha de uma gNB, evacuação por handover e desligamento da vizinha |
+| S14 | ISAC como disputa de recursos, 1 gNB | teto de PRB do sensoriamento contra o do xSlice |
+| S15 | NTN com xApp maliciosa | handover para célula inexistente e 90 dBm contra propostas legítimas |
+| G1 | campus GreenRAN, 2 RUs | teto de PRB: câmeras contra EnergySaver |
+| G2 | GreenRAN à noite, 2 RUs | as duas RUs pedem sleep contra handover entre elas |
+
+Na malha fechada, as propostas vêm das xApps rodando, não de um catálogo. A única xApp original de terceiros é o Traffic Steering do O-RAN SC (`ric-app-ts`), com o AD e o QP originais. As demais são próprias do projeto ou derivadas (qSlice no papel do xSlice, EnergySaver-GreenRAN, Load Balancer, ISAC Radar, Beamformer, CCO, MRO, escalonador por UE). Detalhes na Fase 1 ([docs/12](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/12_xapps_originais_malha_fechada.md)).
+
+## 3. O que chega à RDL-N2
+
+Contagem das primeiras rodadas em malha fechada ([docs/17](17_ambiente_ampliado_rdl_n2.md) §1 e §8; xApps de antes das correções de 2026-11-21 e rodadas de 2026-11-22):
+
+| Família | Conflito | Onde apareceu | MAPPO decide? |
+| :-: | :-- | :-- | :-- |
+| A | direto, teto de PRB | S6 | sim, com a política selecionada |
+| B | indireto, recursos da célula | S1, S3, S6, S12 | não |
+| C | indireto, handover × teto de PRB | S2, S5, S11, G1 | não |
+| D | energia × mobilidade | S13, S15 | não |
+| E | direto em potência (EnergySaver × CCO) | quase todo no S4 | não |
+| M | margem A3 × handover (MRO × Traffic Steering) | rodadas de 2026-11-22 | não |
+| P | ping-pong de handover | S5 | não passa pela RDL-N2 |
+
+Consequência: com só a família A selecionada, a RDL-N2 recebe muitos conflitos e devolve quase todos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/16](16_rdl_hierarquica_malha_fechada.md) §5). A campanha do pré-registro 11 da Fase 1 mede isso em S0–S15, G1 e G2.
+
+## 4. Versão anterior deste documento
+
+Até 2026-12-15 este documento trazia descrições de cenários que não correspondem aos implementados na Fase 1 (por exemplo, o S8 como coexistência ISAC em 28 GHz). Também dizia que o xSlice e o Energy Saving eram xApps de terceiros, e trazia ilustrações e números sem execução que os sustentasse. A versão antiga continua no histórico do git (`git show 57962542:docs/03_taxonomia_de_conflitos_e_cenarios.md`).
