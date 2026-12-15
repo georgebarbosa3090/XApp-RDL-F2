@@ -6,7 +6,7 @@ Este documento descreve o que a Fase 2 acrescenta à RDL e como o modelo aprendi
 
 ### 1.1 Arquitetura geral: os dois níveis, o Non-RT RIC e a RAN
 
-Visão de ponta a ponta, conforme o que roda na bancada ([Fase 1, docs/20 §8](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/20_clusters_k3s_e_k8s.md)) e na malha fechada da pilha nativa ([Fase 1, docs/12](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/12_xapps_originais_malha_fechada.md)). As linhas cheias são mensagens; as tracejadas, configuração ou exportação.
+Visão de ponta a ponta, conforme o que roda na bancada ([Fase 1, docs/04 §C.8](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/04_instalacao_e_operacao.md)) e na malha fechada da pilha nativa ([Fase 1, docs/08](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/08_malha_fechada.md)). As linhas cheias são mensagens; as tracejadas, configuração ou exportação.
 
 ```mermaid
 flowchart TB
@@ -60,7 +60,7 @@ flowchart TB
 ```
 
 - **Bancada NORI:** a cadeia é a da O-RAN. O KPM sai do nó E2 do NORI e chega pelo E2Term, e o Control volta pelo mesmo caminho. A governança (NetworkPolicy) impede que uma proponente fale direto com o E2Term: só a RDL envia Control.
-- **Pilha nativa:** o orquestrador da Fase 1 roda as xApps e a RDL no mesmo processo e troca KPM e ações com o ns-3 a cada janela. A A1 é simulada; o SDL é o do RIC real. O multicélula pelo NORI, que poria um nó E2 por gNB, não foi concluído ([Fase 1, docs/07 §1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/07_ric_real_em_todas_simulacoes.md)).
+- **Pilha nativa:** o orquestrador da Fase 1 roda as xApps e a RDL no mesmo processo e troca KPM e ações com o ns-3 a cada janela. A A1 é simulada; o SDL é o do RIC real. O multicélula pelo NORI, que poria um nó E2 por gNB, não foi concluído ([Fase 1, docs/07 §1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/01_componentes_e_fluxos.md)).
 - **A1:** o tipo 20000 ajusta os pesos e limites da RDL-N1, o 20001 traz as regras do GreenRAN e o 20002 (`CARDL_Model_Policy`) liga ou desliga o MAPPO e muda a confiança mínima.
 
 ### 1.2 Dentro da RDL
