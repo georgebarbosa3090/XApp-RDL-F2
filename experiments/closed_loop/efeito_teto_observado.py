@@ -32,7 +32,7 @@ from src.conflict_types import ConflictEvent, ConflictSeverity, ConflictType  # 
 
 from cardl.engine import CARDLReasoning  # noqa: E402
 from cardl.families import A, FamilyRegistry  # noqa: E402
-from cardl.marl.baselines import b3_hrdl  # noqa: E402
+from cardl.marl.baselines import b2_priority, b3_hrdl  # noqa: E402
 from cardl.marl.env import MOTOR_V2, N_AGENTS, SLOTS, CalibratedSliceEnv, EnvConfig, motor_observation  # noqa: E402
 from cardl.marl.mappo import MAPPO  # noqa: E402
 from cardl.marl.train import evaluate, mappo_policy, motor_policy  # noqa: E402
@@ -197,8 +197,6 @@ def calibrado(modelos):
 def uso_real(modelos):
     """Todos nas condições do uso real (``EnvConfig.motor``); o modelo antigo, como o motor o usa: na ordem de chegada, com
     a ação em vigor de outra xApp na primeira posição, e sem o no-op."""
-    cfg = EnvConfig(motor=True)
-
     def antigo(m):
         def age(env):
             n1, out = None, []
@@ -224,8 +222,11 @@ def uso_real(modelos):
             return out
         return age
 
-    return {"RDL-N1": evaluate(b3_hrdl, TESTE, cfg),
-            **{n: evaluate(motor_policy(m) if m.interface == MOTOR_V2 else antigo(m), TESTE, cfg) for n, m in modelos.items()}}
+    politicas = {"B2 (maior prioridade)": b2_priority, "RDL-N1": b3_hrdl,
+                 **{n: motor_policy(m) if m.interface == MOTOR_V2 else antigo(m) for n, m in modelos.items()}}
+    return {cond: {n: evaluate(p, TESTE, cfg) for n, p in politicas.items()} for cond, cfg in {
+        "como no treino novo": EnvConfig(motor=True),
+        "sem a terceira xApp": EnvConfig(motor=True, third_probability=0.0)}.items()}
 
 
 def main() -> None:

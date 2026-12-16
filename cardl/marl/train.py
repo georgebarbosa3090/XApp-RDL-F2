@@ -56,9 +56,13 @@ def _f1_version() -> Dict[str, str]:
     """Versão e commit do núcleo da Fase 1 em uso (sem caminhos locais, achado 40 da F1)."""
     try:
         import src as f1
-        from importlib.metadata import version
+        from importlib.metadata import PackageNotFoundError, version
         root = Path(f1.__file__).resolve().parents[1]
-        info = {"package": "xapp-rdl-f1", "version": version("xapp-rdl-f1"), "git_sha": _git_sha(root)}
+        try:
+            installed = version("xapp-rdl-f1")
+        except PackageNotFoundError:              # Fase 1 usada pelo PYTHONPATH: o commit continua identificando
+            installed = "não instalada (PYTHONPATH)"
+        info = {"package": "xapp-rdl-f1", "version": installed, "git_sha": _git_sha(root)}
         try:
             dirty = subprocess.check_output(["git", "-C", str(root), "status", "--porcelain", "--", "src"], text=True)
             info["git_dirty"] = bool(dirty.strip())
