@@ -116,7 +116,7 @@ Até 2026-12-15 este documento dizia "~15 min por semente" para o primeiro trein
 
 ## 6. Do treino ao uso: teto em vigor, ordem das candidatas e no-op (2026-12-16)
 
-**Em resumo.** O motor observava sempre um teto de PRB de 50 %. A correção não muda nenhuma das 101 decisões gravadas em que se conhece o teto em vigor. A medição mostrou dois problemas maiores, ainda sem correção: a escolha do modelo depende da ordem em que as propostas chegam, e o ganho da §1 não chega ao uso real.
+**Em resumo.** O motor observava sempre um teto de PRB de 50 %. A correção não muda nenhuma das 101 decisões gravadas em que se conhece o teto em vigor. A medição mostrou dois problemas maiores: a escolha do modelo depende da ordem em que as propostas chegam, e o ganho da §1 não chega ao uso real. A §7 traz o retreino que trata dos dois.
 
 **O defeito corrigido.** `CARDLReasoning._observation` procurava o teto em vigor no SDL, que não o guarda. Agora ele vem da percepção da Fase 1 (`committed_action`, `cardl/engine.py`). Sem teto confirmado, o valor continua em 50 %, o ponto de partida do treino. A família C tinha o mesmo defeito em `env_handover_prb.py`, num caminho que só os testes usam; recebeu a mesma correção.
 
@@ -139,15 +139,64 @@ Descrição: saída de `experiments/closed_loop/efeito_teto_observado.py`, em `e
 | Só o teto fixo em 50 % | 68,92 | 0,4 % | 35,4 % |
 | Só a outra fatia fixa | 63,13 | 0,6 % | 68,5 % |
 | Só a satisfação fixa em 1 | 62,73 | 4,4 % | 23,6 % |
-| Só o no-op entregue à RDL-N1 | 67,05 | 0,0 % | 38,6 % |
+| Só o no-op proibido | 67,05 | 0,0 % | 38,6 % |
 | Como no motor, antes e depois da correção | 67,05 | 0,0 % | 38,6 % |
 | RDL-N1 | 67,05 | 0,0 % | 38,6 % |
 
 Descrição: cada linha muda só o que está indicado em relação à primeira. A penúltima junta todas as diferenças; ali, as 3.840 decisões são iguais antes e depois da correção. O ambiente é um substituto calibrado e não é evidência de RAN.
 
-**Os dois problemas abertos:**
+**Os dois problemas do modelo em uso:**
 
 1. **Ordem das candidatas.** No treino, a primeira posição é sempre do RANSlicer e a segunda, da EnergySaver. No uso, a ordem é a do conflito. Os números acima indicam que o modelo aprendeu a posição, não o conteúdo da proposta.
-2. **No-op.** O ganho sobre a RDL-N1 vem de manter o teto atual. No motor, essa escolha volta à RDL-N1, e as duas políticas ficam iguais no ambiente calibrado. Os campos fixos da observação (outra fatia e satisfação) também afastam o uso do treino.
+2. **No-op.** O ganho sobre a RDL-N1 vem de manter o teto atual. No motor, a máscara proíbe essa escolha, e as duas políticas ficam iguais no ambiente calibrado. Os campos fixos da observação (outra fatia e satisfação) também afastam o uso do treino.
 
-Enquanto isso não for resolvido, uma decisão da família A tomada pelo MAPPO não deve ser lida como resultado do aprendizado. Nas execuções N12 da malha nativa guardadas na máquina do autor, o MAPPO não decidiu nenhum conflito. As campanhas que rodaram em outro servidor não foram conferidas aqui.
+Enquanto esse modelo estiver em uso, uma decisão da família A tomada pelo MAPPO não deve ser lida como resultado do aprendizado. Nas execuções N12 da malha nativa guardadas na máquina do autor, o MAPPO não decidiu nenhum conflito. As campanhas que rodaram em outro servidor não foram conferidas aqui.
+
+## 7. Retreino nas condições do uso real (2026-12-16)
+
+**Em resumo.** O modelo novo não depende da ordem das candidatas e pode decidir manter o teto em vigor. No ambiente calibrado, ele supera a RDL-N1 quando há uma terceira xApp disputando o teto (68,04 contra 57,01) e empata com ela quando não há (67,64). Ele **não foi posto em uso**: `experiments/training/selection.json` continua apontando para o modelo da §1.
+
+**O que mudou.** Vale só para checkpoints marcados com `interface: motor-v2`; os antigos seguem como antes.
+
+- **Motor** (`CARDLReasoning._resolve_by_mappo_v2`): as candidatas entram numa ordem fixa, por prioridade, valor e nome. A ação em vigor deixa de ocupar uma posição e passa a ser o no-op, que mantém o teto e não envia controle.
+- **Ambiente** (`EnvConfig(motor=True)`, opção `--motor` do treino): a observação é montada pela mesma função que o motor usa. As propostas chegam em ordem aleatória. Sem disputa, a proposta é aplicada sem consultar o modelo, como faz a Fase 1.
+- **Propostas do ambiente:** em 20 % das janelas uma das duas xApps de sempre não propõe, e em 30 % aparece uma terceira, com teto de 10 a 100 % e prioridade 60, 75 ou 85. Esses valores são hipóteses do treino, não medidas.
+
+**Treino e seleção.** São 2.000 episódios por semente, em `experiments/training_20261216_motor/`. O critério é o da §3, sem alteração. O treino foi repetido e deu os mesmos três checkpoints, byte a byte.
+
+| Semente | SLA crítico violado na validação (limite 5 %) | Recompensa na validação | eMBB atendida | Resultado |
+| :-: | --: | --: | --: | :-- |
+| 101 | 3,2 % | 65,74 | 71,5 % | elegível |
+| 102 | 2,5 % | **68,11** | 98,6 % | **selecionada** (`7321ecd0…`) |
+| 103 | 2,3 % | 66,83 | 78,6 % | elegível |
+
+Descrição: saída de `select.py` em `experiments/training_20261216_motor/selection.json`.
+
+**Comparação nas condições do uso real.** Sementes de teste 9001–9020:
+
+| Política | Com a terceira xApp: recompensa | SLA crítico violado | PRBs ativos | Sem a terceira: recompensa | SLA crítico violado |
+| :-- | --: | --: | --: | --: | --: |
+| Modelo novo (102) | **68,04** | 2,8 % | 39,3 % | 67,64 | 1,8 % |
+| B2 (maior prioridade) | 62,92 | 9,1 % | 43,8 % | 65,17 | 9,7 % |
+| RDL-N1 | 57,01 | 1,0 % | 85,1 % | 67,64 | 1,8 % |
+| Modelo em uso (§1) | 56,23 | **37,3 %** | 45,4 % | 57,66 | **49,6 %** |
+
+Descrição: `uso_real` em `efeito_teto_observado.json`. As recompensas não se comparam com as da §1, porque o ambiente é outro. O modelo novo viola o SLA crítico um pouco mais que a RDL-N1 (2,8 % contra 1,0 %), dentro do limite de 5 %. A RDL-N1 perde recompensa porque mantém em vigor o teto alto da terceira xApp.
+
+**Nas 239 disputas gravadas no NORI:**
+
+| O que foi escolhido | RDL-N1 (gravado) | Modelo novo |
+| :-- | --: | --: |
+| A candidata de maior teto | 234 | 45 |
+| A candidata de maior prioridade | 80 | 205 |
+| Manter o teto em vigor | não se aplica | 6 |
+| Entregue à RDL-N1 por confiança baixa | não se aplica | 4 |
+
+Descrição: uma candidata pode ter o maior teto e a maior prioridade, por isso as linhas não somam 239. Inverter a ordem das candidatas não muda nenhuma escolha do modelo novo. Ele diverge da RDL-N1 em 185 de 238 disputas. São só 22 disputas diferentes, repetidas entre sementes. O registro não diz o que aconteceria na rede com a outra escolha.
+
+**Limites.**
+
+- O modelo aprendeu sobretudo a seguir a prioridade da xApp e a segurar o teto quando a proposta de maior prioridade não aparece. Isso é coerente com o ambiente, em que o RANSlicer tem o teto certo e a maior prioridade entre as duas xApps de sempre. Numa rede em que a prioridade não indique o teto certo, o resultado não se transfere.
+- A demanda, a satisfação e a outra fatia não chegam ao motor por fatia, e o modelo decide sem elas.
+- O ambiente não simula a histerese do Safety Guard nem o roteamento entre os níveis.
+- Nada aqui é evidência de RAN. Trocar o modelo em uso pede antes uma comparação com a RDL-N1 no RIC real, e os resultados N12 anteriores deixam de ser comparáveis nas disputas de PRB.

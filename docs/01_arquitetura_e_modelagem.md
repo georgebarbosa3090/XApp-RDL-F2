@@ -115,7 +115,7 @@ Na RDL-N2, o conflito volta à RDL-N1 (`CARDLReasoning`) quando:
 - o conflito está fora do escopo de qualquer política carregada (hoje, tudo o que não é disputa direta de teto de PRB);
 - a probabilidade da ação escolhida fica abaixo da confiança mínima (0,5);
 - a inferência passa do orçamento de tempo (20 ms);
-- o MAPPO escolhe o no-op ou uma proposta que não está entre as candidatas;
+- o MAPPO escolhe uma posição sem candidata. No modelo em uso, o no-op é proibido no motor; nos checkpoints `motor-v2`, ele mantém o teto em vigor ([docs/05](05_treino_mappo_calibrado.md) §7);
 - a política A1 20002 desliga o MARL.
 
 ## 4. Formulação: o CMDP da família A

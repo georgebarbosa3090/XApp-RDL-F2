@@ -1,0 +1,69 @@
+{
+  "eval_seeds": [
+    9001,
+    9002,
+    9003,
+    9004,
+    9005,
+    9006,
+    9007,
+    9008,
+    9009,
+    9010,
+    9011,
+    9012,
+    9013,
+    9014,
+    9015,
+    9016,
+    9017,
+    9018,
+    9019,
+    9020
+  ],
+  "RDL-N2": {
+    "episode_reward_mean": 67.16417765680899,
+    "episode_reward_sd": 2.6417979886956373,
+    "critical_sla_violation_rate": 0.026041666666666668,
+    "active_prb_ratio_mean": 0.35227604166666665,
+    "critical_satisfaction_mean": 0.9950275383284013,
+    "embb_satisfaction_mean": 0.8019347192786209,
+    "cap_changes_per_step": 0.9072916666666667
+  },
+  "B0": {
+    "episode_reward_mean": 55.819249995404185,
+    "episode_reward_sd": 1.0922688332840642,
+    "critical_sla_violation_rate": 0.43020833333333336,
+    "active_prb_ratio_mean": 0.3661614583333333,
+    "critical_satisfaction_mean": 0.7916213327042295,
+    "embb_satisfaction_mean": 0.8004022021330729,
+    "cap_changes_per_step": 1.715625
+  },
+  "B1": {
+    "episode_reward_mean": 55.865009191117466,
+    "episode_reward_sd": 0.8405973169817657,
+    "critical_sla_violation_rate": 0.43854166666666666,
+    "active_prb_ratio_mean": 0.3575520833333333,
+    "critical_satisfaction_mean": 0.7855267665478539,
+    "embb_satisfaction_mean": 0.8002258740982473,
+    "cap_changes_per_step": 1.7130208333333334
+  },
+  "B2": {
+    "episode_reward_mean": 62.91711814353663,
+    "episode_reward_sd": 0.7594370292157636,
+    "critical_sla_violation_rate": 0.09114583333333333,
+    "active_prb_ratio_mean": 0.437671875,
+    "critical_satisfaction_mean": 0.9632620709994469,
+    "embb_satisfaction_mean": 0.9576489136196066,
+    "cap_changes_per_step": 1.7984375
+  },
+  "B3": {
+    "episode_reward_mean": 57.005292799240316,
+    "episode_reward_sd": 0.7210929887517795,
+    "critical_sla_violation_rate": 0.009895833333333333,
+    "active_prb_ratio_mean": 0.8511197916666666,
+    "critical_satisfaction_mean": 0.9980054076987591,
+    "embb_satisfaction_mean": 0.9715267321688895,
+    "cap_changes_per_step": 0.8661458333333333
+  }
+}

@@ -46,10 +46,10 @@ RESERVA, MANTEM = "RDL-N1", "mantém o teto"
 
 
 def motor(teto, vazao=None):
-    """O motor real, sem SDL, com o teto em vigor e a vazão (Mb/s) dados."""
+    """O motor real, sem SDL, com o teto em vigor (valor, ou a própria ação confirmada) e a vazão (Mb/s) dados."""
     m = CARDLReasoning.__new__(CARDLReasoning)
     m.base_throughput_mbps, m.memory, m.latest_kpm = 151.488, None, None
-    vigor = None if teto is None else SimpleNamespace(value=teto, action_id="em-vigor")
+    vigor = SimpleNamespace(value=teto, action_id="em-vigor") if isinstance(teto, float) else teto
     m.committed_lookup = lambda node, alvo: vigor
     m.families, m._family, m.min_confidence = FamilyRegistry(), A, CONFIANCA
     m.kpm_by_node = {} if vazao is None else {"g": SimpleNamespace(node_id="g", drb_thp_dl=vazao)}
@@ -69,8 +69,23 @@ def decide(modelo, candidatas, teto, vazao=None):
 
 
 # ---------------------------------------------------------------------- 1. disputas gravadas
+def acao(p) -> XAppAction:
+    return XAppAction(xapp_id=p["xapp_id"], node_id="g", parameter="PRB_QUOTA", value=float(p["value"]),
+                      priority=int(p.get("priority", 0)), action_id=p["action_id"])
+
+
+def criterio(cands, escolha) -> list:
+    """O que a candidata escolhida tem de particular na disputa."""
+    if not isinstance(escolha, int):
+        return [escolha]
+    c = cands[escolha]
+    return [n for n, sim in (("maior prioridade", c.priority == max(x.priority for x in cands)),
+                             ("maior teto", c.value == max(x.value for x in cands)),
+                             ("menor teto", c.value == min(x.value for x in cands))) if sim] or ["nenhum dos três"]
+
+
 def disputas(arquivo: Path):
-    """(candidatas na ordem do conflito, teto em vigor ou None, resolução gravada) de cada disputa direta de PRB."""
+    """(candidatas na ordem do conflito, ação em vigor ou None, resolução gravada) de cada disputa direta de PRB."""
     em_vigor, enviados, propostas, vistas, out = {}, [], {}, set(), []
     abre = gzip.open if arquivo.suffix == ".gz" else open
     for linha in abre(arquivo, "rt", encoding="utf-8"):
@@ -89,11 +104,10 @@ def disputas(arquivo: Path):
                     or chave in vistas:
                 continue
             vistas.add(chave)
-            out.append(([XAppAction(xapp_id=p["xapp_id"], node_id="g", parameter="PRB_QUOTA", value=float(p["value"]),
-                                    priority=int(p["priority"])) for p in inv], em_vigor.get(inv[0].get("target")), r))
+            out.append(([acao(p) for p in inv], em_vigor.get(inv[0].get("target")), r))
         if e["event"] == "control_request":
             escolhidas = [p if isinstance(p, dict) else propostas.get(p) or {} for p in d.get("selected") or []]
-            enviados.append({p.get("target"): float(p["value"]) for p in escolhidas if p.get("parameter") == "PRB_QUOTA"})
+            enviados.append({p.get("target"): acao(p) for p in escolhidas if p.get("parameter") == "PRB_QUOTA"})
     return out
 
 
@@ -108,17 +122,22 @@ def registros(raizes, modelos):
                 casos.append((f.parent.name, cands, teto, r))
                 execucoes[f.parent.name] += 1
     out = {"execucoes": len(execucoes), "disputas": len(casos), "com_teto_confirmado": sum(c[2] is not None for c in casos),
-           "mais_de_3_candidatas": mais_de_3, "decididas_pelo_mappo": [], "modelos": {}}
+           "mais_de_3_candidatas": mais_de_3,
+           "tipos_de_disputa": len({tuple(sorted((x.xapp_id, x.value, x.priority) for x in c[1])) for c in casos}),
+           "criterio_gravado": dict(Counter(n for _, c, _, r in casos for n in criterio(c, next(
+               (i for i, w in enumerate(r["involved"]) if w in r["winners"]), None)))),
+           "decididas_pelo_mappo": [], "modelos": {}}
     vazoes = [None] + [151.488 * x / 20 for x in range(1, 21)]
     for nome, m in modelos.items():
         res = {"com_teto": Counter(), "sem_teto_100": Counter(), "por_vazao": Counter(), "trocas": Counter(),
-               "escolha_corrigida": Counter(), "contra_a_rdl_n1": Counter(), "ordem_invertida": Counter()}
+               "escolha_corrigida": Counter(), "contra_a_rdl_n1": Counter(), "criterio": Counter(), "ordem_invertida": Counter()}
         for _, cands, teto, r in casos:
             hoje = decide(m, cands, None)[0]
             alvo = "com_teto" if teto is not None else "sem_teto_100"
             real = decide(m, cands, 100.0 if teto is None else teto)[0]
             res[alvo]["muda" if real != hoje else "igual"] += 1
             res["escolha_corrigida"][real if isinstance(real, str) else "posição %s de %d" % (real, len(cands))] += 1
+            res["criterio"].update(criterio(cands, real))
             if r.get("source") != "MAPPO":
                 ganhou = next((i for i, w in enumerate(r["involved"]) if w in r["winners"]), None)
                 res["contra_a_rdl_n1"]["igual" if real in (RESERVA, ganhou) else "diferente"] += 1
@@ -128,14 +147,14 @@ def registros(raizes, modelos):
             if teto is not None:
                 if real != hoje:
                     xapp = lambda a: a if isinstance(a, str) else cands[a].xapp_id  # noqa: E731
-                    res["trocas"][f"{xapp(hoje)} -> {xapp(real)} (em vigor {teto:g} %)"] += 1
+                    res["trocas"][f"{xapp(hoje)} -> {xapp(real)} (em vigor {teto.value:g} %)"] += 1
                 res["por_vazao"]["muda em alguma vazão" if any(
                     decide(m, cands, teto, v)[0] != decide(m, cands, None, v)[0] for v in vazoes) else "igual em todas"] += 1
         out["modelos"][nome] = {k: dict(v) for k, v in res.items()}
     for run, cands, teto, r in casos:
         if r.get("source") == "MAPPO":
             out["decididas_pelo_mappo"].append({
-                "execucao": run, "gravada": [r["winners"], r["confidence"]], "teto_em_vigor": teto,
+                "execucao": run, "gravada": [r["winners"], r["confidence"]], "teto_em_vigor": teto and teto.value,
                 "refeita": {n: {"50 %": decide(m, cands, None), "em vigor": decide(m, cands, teto)} for n, m in modelos.items()}})
     return out
 
