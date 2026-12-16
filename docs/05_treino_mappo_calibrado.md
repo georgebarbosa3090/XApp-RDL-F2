@@ -200,3 +200,5 @@ Descrição: uma candidata pode ter o maior teto e a maior prioridade, por isso 
 - A demanda, a satisfação e a outra fatia não chegam ao motor por fatia, e o modelo decide sem elas.
 - O ambiente não simula a histerese do Safety Guard nem o roteamento entre os níveis.
 - Nada aqui é evidência de RAN. Trocar o modelo em uso pede antes uma comparação com a RDL-N1 no RIC real, e os resultados N12 anteriores deixam de ser comparáveis nas disputas de PRB.
+
+**Primeiro teste no RIC real (2026-12-16).** No S8 do NORI v3.00, com quatro xApps e cinco sementes, o modelo novo decidiu 35 disputas de PRB, todas mantendo o teto em vigor. As escolhas foram as mesmas da RDL-N1, e a vazão empatou. Os dois mantiveram um teto de 79 %, que rendeu 224,6 Mb/s no total, contra 278,0 Mb/s medidos com 35 %. O modelo não vê essa perda, porque não recebe a vazão nem a satisfação por fatia. Plano, desvios e resultado: pré-registro 14 da Fase 1.
