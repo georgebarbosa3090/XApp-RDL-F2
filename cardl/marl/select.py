@@ -25,23 +25,24 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
-from cardl.marl.env import EnvConfig
+from cardl.marl.env import MOTOR_V2, EnvConfig
 from cardl.marl.mappo import MAPPO, MappoConfig
-from cardl.marl.train import REPO, evaluate, mappo_policy
+from cardl.marl.train import REPO, evaluate, greedy_policy
 
 VALIDATION_SEEDS = list(range(8001, 8011))
 
 
 def select(training_dir: Path, seeds: List[int], validation_seeds: List[int] = VALIDATION_SEEDS,
            cost_limit: float = MappoConfig().cost_limit) -> Dict[str, Any]:
-    env_cfg = EnvConfig()
     candidates = []
     for seed in seeds:
         ckpt = training_dir / f"mappo_seed{seed}" / "actor_critic.pt"
         if not ckpt.is_file():
             candidates.append({"seed": seed, "eligible": False, "reason": "checkpoint ausente"})
             continue
-        metrics = evaluate(mappo_policy(MAPPO.load(str(ckpt))), validation_seeds, env_cfg)
+        model = MAPPO.load(str(ckpt))
+        # cada checkpoint é avaliado nas condições em que foi treinado e em que o motor o usa
+        metrics = evaluate(greedy_policy(model), validation_seeds, EnvConfig(motor=model.interface == MOTOR_V2))
         eligible = metrics["critical_sla_violation_rate"] <= cost_limit
         candidates.append({"seed": seed, "eligible": eligible,
                            "reason": "violação ≤ limite do CMDP" if eligible else "violação acima do limite do CMDP",

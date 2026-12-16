@@ -3,6 +3,7 @@ Treino do MAPPO da RDL-N2 no ambiente calibrado, com proveniência.
 
 Uso:
     python -m cardl.marl.train --seeds 101 102 103 --episodes 400 --out experiments/training
+    (``--motor``: nas condições do uso real, docs/05 §7)
 
 Para cada semente grava em ``<out>/mappo_seed<semente>/``:
 - ``actor_critic.pt``: checkpoint (carregado pelo motor RDL-N2 na inferência);
@@ -26,7 +27,8 @@ from typing import Callable, Dict, List
 import numpy as np
 
 from cardl.marl.baselines import BASELINES
-from cardl.marl.env import N_AGENTS, CalibratedSliceEnv, EnvConfig
+from cardl.marl.env import (MOTOR_V2, N_AGENTS, SLOTS, CalibratedSliceEnv, EnvConfig, canonical_order,
+                            motor_observation)
 from cardl.marl.mappo import MAPPO, MappoConfig
 
 REPO = Path(__file__).resolve().parents[2]
@@ -116,6 +118,32 @@ def mappo_policy(agent: MAPPO) -> Callable[[CalibratedSliceEnv], List[int]]:
     return act
 
 
+def motor_policy(agent: MAPPO, min_confidence: float = 0.5) -> Callable[[CalibratedSliceEnv], List[int]]:
+    """A decisão do motor (``CARDLReasoning._resolve_by_mappo_v2``) no ambiente: candidatas na ordem canônica e, com
+    confiança abaixo do mínimo, a RDL-N1."""
+    def act(env: CalibratedSliceEnv) -> List[int]:
+        out, n1 = [], None
+        for a in range(N_AGENTS):
+            order = canonical_order(env.proposals[a])
+            mask = env.action_mask(a)
+            mask[:len(order)] = mask[:SLOTS][order]
+            obs = motor_observation([env.proposals[a][i] for i in order], env.caps[a] if env.in_force[a] else None)
+            p = agent.probabilities(obs, mask)
+            k = int(np.argmax(p))
+            if p[k] < min_confidence:
+                n1 = n1 or BASELINES["B3"](env)
+                out.append(n1[a])
+            else:
+                out.append(order[k] if k < SLOTS else SLOTS)
+        return out
+    return act
+
+
+def greedy_policy(agent: MAPPO) -> Callable[[CalibratedSliceEnv], List[int]]:
+    """Política avaliada: a do motor para checkpoints ``MOTOR_V2``, a gulosa simples para os antigos."""
+    return motor_policy(agent) if agent.interface == MOTOR_V2 else mappo_policy(agent)
+
+
 def set_determinism(seed: int) -> None:
     """Treino reprodutível na CPU (docs/05 §3, item 4): sementes, um thread e algoritmos reprodutíveis."""
     import random
@@ -133,6 +161,7 @@ def train_seed(seed: int, episodes: int, out: Path, env_cfg: EnvConfig, cfg: Map
     run_dir.mkdir(parents=True, exist_ok=True)
     env = CalibratedSliceEnv(env_cfg, seed=seed)
     agent = MAPPO(cfg, seed=seed)
+    agent.interface = MOTOR_V2 if env_cfg.motor else None
     rng = np.random.default_rng(seed)
     t0 = time.time()
     rows = []
@@ -156,7 +185,7 @@ def train_seed(seed: int, episodes: int, out: Path, env_cfg: EnvConfig, cfg: Map
     agent.save(str(ckpt), {"calibration_sha256": curve.sha256, "seed": seed})
     ckpt_sha = hashlib.sha256(ckpt.read_bytes()).hexdigest()
 
-    evaluation = {"eval_seeds": EVAL_SEEDS, "RDL-N2": evaluate(mappo_policy(agent), EVAL_SEEDS, env_cfg)}
+    evaluation = {"eval_seeds": EVAL_SEEDS, "RDL-N2": evaluate(greedy_policy(agent), EVAL_SEEDS, env_cfg)}
     for name, policy in BASELINES.items():
         evaluation[name] = evaluate(policy, EVAL_SEEDS, env_cfg)
     (run_dir / "evaluation.json").write_text(json.dumps(evaluation, indent=2), encoding="utf-8")
@@ -174,7 +203,7 @@ def train_seed(seed: int, episodes: int, out: Path, env_cfg: EnvConfig, cfg: Map
                         "base_throughput_mbps": curve.base_throughput_mbps,
                         "saturation_cap_pct": curve.saturation_cap_pct()},
         "seed": seed, "episodes": episodes, "training_time_s": round(elapsed, 1),
-        "env_config": asdict(env_cfg), "mappo_config": asdict(cfg),
+        "interface": agent.interface, "env_config": asdict(env_cfg), "mappo_config": asdict(cfg),
         "checkpoint": {"file": ckpt.name, "sha256": ckpt_sha},
         "final": rows[-1],
     }
@@ -187,9 +216,10 @@ def main(argv=None) -> int:
     p.add_argument("--seeds", nargs="+", type=int, default=[101, 102, 103])
     p.add_argument("--episodes", type=int, default=400)
     p.add_argument("--out", default=str(REPO / "experiments" / "training"))
+    p.add_argument("--motor", action="store_true", help="treina nas condições do uso real (docs/05 §7)")
     args = p.parse_args(argv)
     for seed in args.seeds:
-        m = train_seed(seed, args.episodes, Path(args.out), EnvConfig(), MappoConfig())
+        m = train_seed(seed, args.episodes, Path(args.out), EnvConfig(motor=args.motor), MappoConfig())
         print(json.dumps({"seed": seed, "final": m["final"], "checkpoint": m["checkpoint"]}, ensure_ascii=False))
     return 0
 

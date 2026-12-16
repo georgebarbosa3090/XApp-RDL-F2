@@ -84,6 +84,7 @@ class MAPPO:
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=config.lr_actor)
         self.opt_critic = torch.optim.Adam(self.critic.parameters(), lr=config.lr_critic)
         self.lagrange = float(config.lagrange_init)
+        self.interface: Optional[str] = None      # como observar e agir (``env.MOTOR_V2``); None: checkpoints antigos
 
     # ---------------------------------------------------------------- inferência
     @torch.no_grad()
@@ -165,6 +166,7 @@ class MAPPO:
         torch.save({"actor": self.actor.state_dict(), "critic": self.critic.state_dict(),
                     "lagrange": self.lagrange, "config": asdict(self.cfg),
                     "dims": self.dims.as_dict(),
+                    **({"interface": self.interface} if self.interface else {}),
                     **extra}, path)
 
     @classmethod
@@ -179,4 +181,5 @@ class MAPPO:
         agent.actor.load_state_dict(ckpt["actor"])
         agent.critic.load_state_dict(ckpt["critic"])
         agent.lagrange = float(ckpt["lagrange"])
+        agent.interface = ckpt.get("interface")
         return agent

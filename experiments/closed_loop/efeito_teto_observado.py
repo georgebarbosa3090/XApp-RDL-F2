@@ -28,36 +28,44 @@ sys.path.insert(0, str(F2))
 
 from src.conflict_types import XAppAction  # noqa: E402
 
+from src.conflict_types import ConflictEvent, ConflictSeverity, ConflictType  # noqa: E402
+
 from cardl.engine import CARDLReasoning  # noqa: E402
+from cardl.families import A, FamilyRegistry  # noqa: E402
 from cardl.marl.baselines import b3_hrdl  # noqa: E402
-from cardl.marl.env import ACTION_DIM, N_AGENTS, SLOTS, CalibratedSliceEnv, EnvConfig  # noqa: E402
+from cardl.marl.env import MOTOR_V2, N_AGENTS, SLOTS, CalibratedSliceEnv, EnvConfig, motor_observation  # noqa: E402
 from cardl.marl.mappo import MAPPO  # noqa: E402
-from cardl.marl.train import evaluate, mappo_policy  # noqa: E402
+from cardl.marl.train import evaluate, mappo_policy, motor_policy  # noqa: E402
 
 MODELOS = {"77f88301 (até 2026-12-13)": "experiments/training/mappo_seed101/actor_critic.pt",
            "bbbef58d (em uso)": "experiments/training_20261214/mappo_seed101/actor_critic.pt"}
 TESTE = list(range(9001, 9021))
 CONFIANCA = 0.5                                # CARDL_MIN_CONFIDENCE
 I_TETO = N_AGENTS + 2
-RESERVA = "RDL-N1"
+RESERVA, MANTEM = "RDL-N1", "mantém o teto"
 
 
 def motor(teto, vazao=None):
-    """Só a montagem da observação do motor, com o teto em vigor e a vazão (Mb/s) dados."""
+    """O motor real, sem SDL, com o teto em vigor e a vazão (Mb/s) dados."""
     m = CARDLReasoning.__new__(CARDLReasoning)
     m.base_throughput_mbps, m.memory, m.latest_kpm = 151.488, None, None
-    m.committed_lookup = lambda node, alvo: None if teto is None else SimpleNamespace(value=teto)
+    vigor = None if teto is None else SimpleNamespace(value=teto, action_id="em-vigor")
+    m.committed_lookup = lambda node, alvo: vigor
+    m.families, m._family, m.min_confidence = FamilyRegistry(), A, CONFIANCA
     m.kpm_by_node = {} if vazao is None else {"g": SimpleNamespace(node_id="g", drb_thp_dl=vazao)}
     return m
 
 
 def decide(modelo, candidatas, teto, vazao=None):
-    """Índice da candidata escolhida, ou a reserva (no-op ou confiança baixa), e a confiança."""
-    mask = np.zeros(ACTION_DIM, dtype=np.float32)
-    mask[:len(candidatas)] = 1.0
-    p = modelo.probabilities(motor(teto, vazao)._observation(candidatas), mask)
-    a = int(np.argmax(p))
-    return (a if a < len(candidatas) and p[a] >= CONFIANCA else RESERVA), float(p[a])
+    """O que ``_resolve_by_mappo`` decide: índice da candidata, manter o teto ou a reserva; e a confiança."""
+    m = motor(teto, vazao)
+    m.policy = modelo
+    res, rec = m._resolve_by_mappo(ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, list(candidatas)))
+    if res is None:
+        return RESERVA, rec.confidence
+    ids = [c.action_id for c in candidatas]
+    ganhou = res.winning_actions[0].action_id
+    return (ids.index(ganhou) if ganhou in ids else MANTEM), rec.confidence
 
 
 # ---------------------------------------------------------------------- 1. disputas gravadas
@@ -110,16 +118,16 @@ def registros(raizes, modelos):
             alvo = "com_teto" if teto is not None else "sem_teto_100"
             real = decide(m, cands, 100.0 if teto is None else teto)[0]
             res[alvo]["muda" if real != hoje else "igual"] += 1
-            res["escolha_corrigida"]["posição %s de %d" % (real, len(cands)) if real != RESERVA else RESERVA] += 1
+            res["escolha_corrigida"][real if isinstance(real, str) else "posição %s de %d" % (real, len(cands))] += 1
             if r.get("source") != "MAPPO":
                 ganhou = next((i for i, w in enumerate(r["involved"]) if w in r["winners"]), None)
                 res["contra_a_rdl_n1"]["igual" if real in (RESERVA, ganhou) else "diferente"] += 1
             inv = decide(m, cands[::-1], 100.0 if teto is None else teto)[0]
-            inv = inv if inv == RESERVA else len(cands) - 1 - inv
+            inv = inv if isinstance(inv, str) else len(cands) - 1 - inv
             res["ordem_invertida"]["muda" if inv != real else "igual"] += 1
             if teto is not None:
                 if real != hoje:
-                    xapp = lambda a: a if a == RESERVA else cands[a].xapp_id  # noqa: E731
+                    xapp = lambda a: a if isinstance(a, str) else cands[a].xapp_id  # noqa: E731
                     res["trocas"][f"{xapp(hoje)} -> {xapp(real)} (em vigor {teto:g} %)"] += 1
                 res["por_vazao"]["muda em alguma vazão" if any(
                     decide(m, cands, teto, v)[0] != decide(m, cands, None, v)[0] for v in vazoes) else "igual em todas"] += 1
@@ -137,17 +145,21 @@ def registros(raizes, modelos):
 TETO, OUTRA_FATIA, SATISFACAO = {I_TETO: 0.5}, {N_AGENTS + 1: 0.5, N_AGENTS + 3: 0.5}, {N_AGENTS + 4: 1.0}
 
 
-def politica(modelo, fixos, reserva_n1: bool):
-    """Política gulosa com os campos ``fixos`` da observação e, como no motor, no-op e confiança baixa na RDL-N1."""
+def politica(modelo, fixos, como_motor: bool):
+    """Política gulosa com os campos ``fixos`` da observação e, como no motor, sem o no-op e com confiança baixa na
+    RDL-N1."""
     def age(env):
         reserva, out = None, []
         for a in range(N_AGENTS):
             obs = env.observe(a)
             for i, v in fixos.items():
                 obs[i] = v
-            p = modelo.probabilities(obs, env.action_mask(a))
+            mask = env.action_mask(a)
+            if como_motor:
+                mask[SLOTS] = 0.0
+            p = modelo.probabilities(obs, mask)
             k = int(np.argmax(p))
-            if reserva_n1 and (k >= SLOTS or p[k] < CONFIANCA):
+            if como_motor and p[k] < CONFIANCA:
                 reserva = reserva or b3_hrdl(env)
                 k = reserva[a]
             out.append(k)
@@ -159,12 +171,14 @@ def calibrado(modelos):
     cfg = EnvConfig()
     out = {"RDL-N1": evaluate(b3_hrdl, TESTE, cfg)}
     for nome, m in modelos.items():
+        if m.interface == MOTOR_V2:
+            continue
         neutros = {**OUTRA_FATIA, **SATISFACAO}
         variantes = {"observação do treino": mappo_policy(m), "só o teto fixo em 50 %": politica(m, TETO, False),
                      "só a outra fatia fixa": politica(m, OUTRA_FATIA, False),
                      "só a satisfação fixa em 1": politica(m, SATISFACAO, False),
-                     "só a reserva do motor (no-op vai à RDL-N1)": politica(m, {}, True),
-                     "campos do motor, sem a reserva": politica(m, {**neutros, **TETO}, False),
+                     "só o no-op proibido, como no motor": politica(m, {}, True),
+                     "campos do motor, com o no-op": politica(m, {**neutros, **TETO}, False),
                      "motor, teto fixo em 50 % (antes)": politica(m, {**neutros, **TETO}, True),
                      "motor, teto em vigor (corrigido)": politica(m, neutros, True)}
         res = {k: evaluate(v, TESTE, cfg) for k, v in variantes.items()}
@@ -180,13 +194,49 @@ def calibrado(modelos):
     return out
 
 
+def uso_real(modelos):
+    """Todos nas condições do uso real (``EnvConfig.motor``); o modelo antigo, como o motor o usa: na ordem de chegada, com
+    a ação em vigor de outra xApp na primeira posição, e sem o no-op."""
+    cfg = EnvConfig(motor=True)
+
+    def antigo(m):
+        def age(env):
+            n1, out = None, []
+            for a in range(N_AGENTS):
+                old = env.opponent_in_force(a)
+                cands = ([old] if old is not None else []) + env.proposals[a]
+                if not env.contested(a):
+                    out.append(int(np.argmax(env.action_mask(a))))
+                    continue
+                k, p = 0, [0.0]
+                if len(cands) <= SLOTS:
+                    mask = np.zeros(SLOTS + 1, dtype=np.float32)
+                    mask[:len(cands)] = 1.0
+                    p = m.probabilities(motor_observation(cands, env.caps[a] if env.in_force[a] else None), mask)
+                    k = int(np.argmax(p))
+                if p[k] < CONFIANCA:
+                    n1 = n1 or b3_hrdl(env)
+                    out.append(n1[a])
+                elif old is not None:
+                    out.append(k - 1 if k else SLOTS)
+                else:
+                    out.append(k)
+            return out
+        return age
+
+    return {"RDL-N1": evaluate(b3_hrdl, TESTE, cfg),
+            **{n: evaluate(motor_policy(m) if m.interface == MOTOR_V2 else antigo(m), TESTE, cfg) for n, m in modelos.items()}}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("registros", nargs="+")
     ap.add_argument("--out")
+    ap.add_argument("--modelos", nargs="*", default=[], help="checkpoints a mais, como nome=caminho")
     a = ap.parse_args()
-    modelos = {n: MAPPO.load(str(F2 / c)) for n, c in MODELOS.items()}
-    res = {"registros": registros(a.registros, modelos), "calibrado": calibrado(modelos), "publication_eligible": False}
+    modelos = {n: MAPPO.load(str(F2 / c)) for n, c in {**MODELOS, **dict(x.split("=", 1) for x in a.modelos)}.items()}
+    res = {"registros": registros(a.registros, modelos), "calibrado": calibrado(modelos), "uso_real": uso_real(modelos),
+           "publication_eligible": False}
     texto = json.dumps(res, indent=1, ensure_ascii=False)
     if a.out:
         Path(a.out).write_text(texto + "\n", encoding="utf-8")

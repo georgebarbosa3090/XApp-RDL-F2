@@ -36,7 +36,8 @@ from src.core.reasoning import Reasoning
 
 from cardl.families import (A, HOLD_ACTIONS, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH, FamilyRegistry, classify,
                             involves_test_xapp)
-from cardl.marl.env import ACTION_DIM, OBS_DIM, SLOT_FEATURES, SLOTS
+from cardl.marl.env import (ACTION_DIM, MOTOR_V2, OBS_DIM, SLOT_FEATURES, SLOTS, canonical_order,
+                            motor_observation)
 
 
 @dataclass
@@ -276,7 +277,8 @@ class CARDLReasoning(Reasoning):
             return f"conflito {conflict.conflict_type.name} fora do escopo do MAPPO"
         if any(a.parameter != "PRB_QUOTA" for a in conflict.involved_xapps):
             return "parâmetro fora do escopo do MAPPO"
-        if len(conflict.involved_xapps) > SLOTS:
+        v2 = getattr(self.policy, "interface", None) == MOTOR_V2      # a ação em vigor não ocupa posição: é o no-op
+        if sum(1 for a in conflict.involved_xapps if not (v2 and self._in_force(a))) > SLOTS:
             return f"mais de {SLOTS} candidatas"
         return None
 
@@ -336,9 +338,33 @@ class CARDLReasoning(Reasoning):
             validation_level=0,
         ), record
 
+    def _resolve_by_mappo_v2(self, conflict: ConflictEvent):
+        """Checkpoints ``MOTOR_V2`` (docs/05 §7): candidatas novas em ordem canônica e o no-op como decisão de manter
+        o teto em vigor. A Fase 1 reconhece a ação já confirmada e não envia controle."""
+        new = [c for c in conflict.involved_xapps if not self._in_force(c)]
+        if not new:
+            return None, DecisionRecord("H_RDL", "nenhuma candidata nova")
+        new = [new[i] for i in canonical_order(new)]
+        committed = self.committed_action(new[0].node_id, "PRB_QUOTA")
+        mask = np.zeros(ACTION_DIM, dtype=np.float32)
+        mask[:len(new)], mask[SLOTS] = 1.0, float(committed is not None)
+        probs = self.policy.probabilities(motor_observation(new, None if committed is None else float(committed.value)), mask)
+        choice = int(np.argmax(probs))
+        record = DecisionRecord("MAPPO", confidence=float(probs[choice]), probabilities=[float(p) for p in probs])
+        if record.confidence < self.min_confidence:
+            record.source, record.reason = "H_RDL", f"confiança {record.confidence:.2f} < {self.min_confidence:.2f}"
+            return None, record
+        winner = committed if choice == SLOTS else new[choice]
+        record.action = choice
+        return ResolutionAction(conflict_id=conflict.conflict_id, strategy_used=ResolutionStrategy.MARL_AGENT,
+                                winning_actions=[winner], modified_value=winner.value, confidence=record.confidence,
+                                validation_level=0), record
+
     def _resolve_by_mappo(self, conflict: ConflictEvent):
         if self._family != A and self.families.get(self._family) is not None:
             return self._resolve_by_family(conflict)
+        if getattr(self.policy, "interface", None) == MOTOR_V2:
+            return self._resolve_by_mappo_v2(conflict)
         candidates = list(conflict.involved_xapps)
         obs = self._observation(candidates)
         mask = np.zeros(ACTION_DIM, dtype=np.float32)
