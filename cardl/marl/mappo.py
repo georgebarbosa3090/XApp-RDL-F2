@@ -19,6 +19,7 @@ import torch
 import torch.nn as nn
 
 from cardl.marl.env import ACTION_DIM, GLOBAL_DIM, N_AGENTS, OBS_DIM
+from cardl.marl.env_celula import CELULA_V3, DIMS_V3
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,11 @@ class Dims:
         return cls(obs=int(d["obs"]), global_=int(d["global"]), actions=int(d["actions"]), agents=int(d["agents"]))
 
 
+def dims_of(interface: Optional[str]) -> Dims:
+    """Dimensões do ator da família A em cada interface do motor."""
+    return Dims.from_dict(DIMS_V3) if interface == CELULA_V3 else Dims()
+
+
 @dataclass
 class MappoConfig:
     hidden: int = 64
@@ -50,6 +56,9 @@ class MappoConfig:
     cost_limit: float = 0.05
     lr_lagrange: float = 0.05
     lagrange_init: float = 0.5
+    # Agentes que não interferem um no outro (``CELULA_V3``): cada um com a própria recompensa e o próprio custo, e o
+    # ator só aprende nos passos em que havia mais de uma ação admissível.
+    per_agent: bool = False
 
 
 class Actor(nn.Module):
@@ -80,11 +89,12 @@ class MAPPO:
         self.cfg = config
         self.dims = dims or Dims()
         self.actor = Actor(config.hidden, self.dims)
-        self.critic = Critic(config.hidden, dims=self.dims)
+        self.critic = Critic(config.hidden, 2 * self.dims.agents if config.per_agent else 2, dims=self.dims)
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=config.lr_actor)
         self.opt_critic = torch.optim.Adam(self.critic.parameters(), lr=config.lr_critic)
         self.lagrange = float(config.lagrange_init)
-        self.interface: Optional[str] = None      # como observar e agir (``env.MOTOR_V2``); None: checkpoints antigos
+        # como observar e agir (``env.MOTOR_V2``, ``env_celula.CELULA_V3``); None: checkpoints antigos
+        self.interface: Optional[str] = None
 
     # ---------------------------------------------------------------- inferência
     @torch.no_grad()
@@ -104,12 +114,13 @@ class MAPPO:
     def update(self, batch: Dict[str, np.ndarray]) -> Dict[str, float]:
         cfg = self.cfg
         T = batch["reward"].shape[0]
+        K = self.dims.agents if cfg.per_agent else 1           # sinais separados: um por agente, ou um do time
         with torch.no_grad():
-            values = self.critic(torch.as_tensor(batch["state"], dtype=torch.float32)).numpy()
-            next_values = self.critic(torch.as_tensor(batch["next_state"], dtype=torch.float32)).numpy()
-        adv = np.zeros((T, 2), dtype=np.float32)
-        last = np.zeros(2, dtype=np.float32)
-        signals = np.stack([batch["reward"], batch["cost"]], axis=1)
+            values = self.critic(torch.as_tensor(batch["state"], dtype=torch.float32)).numpy().reshape(T, K, 2)
+            next_values = self.critic(torch.as_tensor(batch["next_state"], dtype=torch.float32)).numpy().reshape(T, K, 2)
+        adv = np.zeros((T, K, 2), dtype=np.float32)
+        last = np.zeros((K, 2), dtype=np.float32)
+        signals = np.stack([batch["reward"].reshape(T, K), batch["cost"].reshape(T, K)], axis=2)
         for t in reversed(range(T)):
             nonterminal = 1.0 - batch["done"][t]
             delta = signals[t] + cfg.gamma * next_values[t] * nonterminal - values[t]
@@ -117,15 +128,18 @@ class MAPPO:
             adv[t] = last
         returns = adv + values
         # Vantagem lagrangiana: recompensa menos λ × custo
-        lag_adv = adv[:, 0] - self.lagrange * adv[:, 1]
-        lag_adv = (lag_adv - lag_adv.mean()) / (lag_adv.std() + 1e-8)
+        lag_adv = adv[:, :, 0] - self.lagrange * adv[:, :, 1]
+        decides = batch["mask"].sum(axis=-1) > 1.5             # T × N: havia o que decidir
+        ref = lag_adv[decides] if cfg.per_agent and decides.any() else lag_adv
+        lag_adv = (lag_adv - ref.mean()) / (ref.std() + 1e-8)
 
         obs = torch.as_tensor(batch["obs"], dtype=torch.float32)          # T × N × OBS
         masks = torch.as_tensor(batch["mask"], dtype=torch.float32)
         actions = torch.as_tensor(batch["action"], dtype=torch.int64)
         old_logp = torch.as_tensor(batch["logp"], dtype=torch.float32)
         state = torch.as_tensor(batch["state"], dtype=torch.float32)
-        ret = torch.as_tensor(returns, dtype=torch.float32)
+        ret = torch.as_tensor(returns.reshape(T, 2 * K), dtype=torch.float32)
+        weight = torch.as_tensor(decides, dtype=torch.float32)
         adv_t = torch.as_tensor(lag_adv, dtype=torch.float32)
 
         idx = np.arange(T)
@@ -137,9 +151,13 @@ class MAPPO:
                 d = self.actor.dist(obs[mb].reshape(-1, self.dims.obs), masks[mb].reshape(-1, masks.shape[-1]))
                 logp = d.log_prob(actions[mb].reshape(-1)).reshape(-1, self.dims.agents)
                 ratio = torch.exp(logp - old_logp[mb])
-                a = adv_t[mb].unsqueeze(1)
-                loss_actor = -torch.min(ratio * a, torch.clamp(ratio, 1 - cfg.clip, 1 + cfg.clip) * a).mean()
-                ent = d.entropy().mean()
+                a = adv_t[mb]                                  # minibatch × K, repetido entre os agentes se K = 1
+                gain = torch.min(ratio * a, torch.clamp(ratio, 1 - cfg.clip, 1 + cfg.clip) * a)
+                if cfg.per_agent:
+                    w = weight[mb] / weight[mb].sum().clamp(min=1.0)
+                    loss_actor, ent = -(gain * w).sum(), (d.entropy().reshape(-1, self.dims.agents) * w).sum()
+                else:
+                    loss_actor, ent = -gain.mean(), d.entropy().mean()
                 self.opt_actor.zero_grad()
                 (loss_actor - cfg.entropy * ent).backward()
                 nn.utils.clip_grad_norm_(self.actor.parameters(), 0.5)
@@ -170,12 +188,12 @@ class MAPPO:
                     **extra}, path)
 
     @classmethod
-    def load(cls, path: str, expected: Optional[Dims] = Dims()) -> "MAPPO":
-        """Carrega o checkpoint com as dimensões gravadas nele. ``expected`` (padrão: família A) recusa um
-        checkpoint de outro ambiente; ``None`` aceita qualquer dimensão."""
+    def load(cls, path: str, expected: Optional[Dims] = None) -> "MAPPO":
+        """Carrega o checkpoint com as dimensões gravadas nele, que têm de ser ``expected`` (padrão: as da família A
+        para a interface gravada): um checkpoint de outro ambiente é recusado."""
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
         dims = Dims.from_dict(ckpt["dims"])
-        if expected is not None and dims != expected:
+        if dims != (expected or dims_of(ckpt.get("interface"))):
             raise ValueError(f"checkpoint incompatível com o ambiente esperado: {ckpt['dims']}")
         agent = cls(MappoConfig(**ckpt["config"]), dims=dims)
         agent.actor.load_state_dict(ckpt["actor"])

@@ -38,6 +38,8 @@ from cardl.families import (A, HOLD_ACTIONS, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH,
                             involves_test_xapp)
 from cardl.marl.env import (ACTION_DIM, MOTOR_V2, OBS_DIM, SLOT_FEATURES, SLOTS, canonical_order,
                             motor_observation)
+from cardl.marl.env_celula import CELULA_V3, cell_observation
+from cardl.marl.env_familias import gnb_of
 
 
 @dataclass
@@ -133,7 +135,7 @@ class CARDLReasoning(Reasoning):
         self.policy_sha256 = digest
         # Aquecimento: a primeira inferência do PyTorch é bem mais lenta e estouraria o orçamento
         mask = np.ones(ACTION_DIM, dtype=np.float32)
-        self.policy.probabilities(np.zeros(OBS_DIM, dtype=np.float32), mask)
+        self.policy.probabilities(np.zeros(self.policy.dims.obs, dtype=np.float32), mask)
 
     def apply_model_policy(self, policy: Dict[str, Any]) -> None:
         """Política A1 20002 (CARDL_Model_Policy): liga/desliga o MARL e ajusta a confiança mínima."""
@@ -277,7 +279,7 @@ class CARDLReasoning(Reasoning):
             return f"conflito {conflict.conflict_type.name} fora do escopo do MAPPO"
         if any(a.parameter != "PRB_QUOTA" for a in conflict.involved_xapps):
             return "parâmetro fora do escopo do MAPPO"
-        v2 = getattr(self.policy, "interface", None) == MOTOR_V2      # a ação em vigor não ocupa posição: é o no-op
+        v2 = getattr(self.policy, "interface", None) in (MOTOR_V2, CELULA_V3)   # a ação em vigor é o no-op, sem posição
         if sum(1 for a in conflict.involved_xapps if not (v2 and self._in_force(a))) > SLOTS:
             return f"mais de {SLOTS} candidatas"
         return None
@@ -339,8 +341,8 @@ class CARDLReasoning(Reasoning):
         ), record
 
     def _resolve_by_mappo_v2(self, conflict: ConflictEvent):
-        """Checkpoints ``MOTOR_V2`` (docs/05 §7): candidatas novas em ordem canônica e o no-op como decisão de manter
-        o teto em vigor. A Fase 1 reconhece a ação já confirmada e não envia controle."""
+        """Checkpoints ``MOTOR_V2`` e ``CELULA_V3`` (docs/05 §7 e §8): candidatas novas em ordem canônica e o no-op como
+        decisão de manter o teto em vigor. A Fase 1 reconhece a ação já confirmada e não envia controle."""
         new = [c for c in conflict.involved_xapps if not self._in_force(c)]
         if not new:
             return None, DecisionRecord("H_RDL", "nenhuma candidata nova")
@@ -348,7 +350,14 @@ class CARDLReasoning(Reasoning):
         committed = self.committed_action(new[0].node_id, "PRB_QUOTA")
         mask = np.zeros(ACTION_DIM, dtype=np.float32)
         mask[:len(new)], mask[SLOTS] = 1.0, float(committed is not None)
-        probs = self.policy.probabilities(motor_observation(new, None if committed is None else float(committed.value)), mask)
+        cap = None if committed is None else float(committed.value)
+        if self.policy.interface == CELULA_V3:
+            if not self.closed_loop_kpm:
+                return None, DecisionRecord("H_RDL", "sem KPM por fatia da janela")
+            obs = cell_observation(new, cap, self.closed_loop_kpm, self.closed_loop_offered, gnb_of(new[0].node_id))
+        else:
+            obs = motor_observation(new, cap)
+        probs = self.policy.probabilities(obs, mask)
         choice = int(np.argmax(probs))
         record = DecisionRecord("MAPPO", confidence=float(probs[choice]), probabilities=[float(p) for p in probs])
         if record.confidence < self.min_confidence:
@@ -363,7 +372,7 @@ class CARDLReasoning(Reasoning):
     def _resolve_by_mappo(self, conflict: ConflictEvent):
         if self._family != A and self.families.get(self._family) is not None:
             return self._resolve_by_family(conflict)
-        if getattr(self.policy, "interface", None) == MOTOR_V2:
+        if getattr(self.policy, "interface", None) in (MOTOR_V2, CELULA_V3):
             return self._resolve_by_mappo_v2(conflict)
         candidates = list(conflict.involved_xapps)
         obs = self._observation(candidates)

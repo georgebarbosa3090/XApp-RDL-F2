@@ -23,16 +23,18 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from cardl.marl.env import MOTOR_V2, EnvConfig
+from cardl.marl.env_celula import CELULA_V3
 from cardl.marl.mappo import MAPPO, MappoConfig
-from cardl.marl.train import REPO, evaluate, greedy_policy
+from cardl.marl.train import REPO, env_config, evaluate, greedy_policy
 
 VALIDATION_SEEDS = list(range(8001, 8011))
+# ``CELULA_V3`` (docs/05 §8): cada episódio sorteia outra célula e outras xApps, e dez não bastam. Fixado antes do treino.
+VALIDATION_SEEDS_V3 = list(range(8001, 8101))
 
 
-def select(training_dir: Path, seeds: List[int], validation_seeds: List[int] = VALIDATION_SEEDS,
+def select(training_dir: Path, seeds: List[int], validation_seeds: Optional[List[int]] = None,
            cost_limit: float = MappoConfig().cost_limit) -> Dict[str, Any]:
     candidates = []
     for seed in seeds:
@@ -41,8 +43,9 @@ def select(training_dir: Path, seeds: List[int], validation_seeds: List[int] = V
             candidates.append({"seed": seed, "eligible": False, "reason": "checkpoint ausente"})
             continue
         model = MAPPO.load(str(ckpt))
+        validation_seeds = validation_seeds or (VALIDATION_SEEDS_V3 if model.interface == CELULA_V3 else VALIDATION_SEEDS)
         # cada checkpoint é avaliado nas condições em que foi treinado e em que o motor o usa
-        metrics = evaluate(greedy_policy(model), validation_seeds, EnvConfig(motor=model.interface == MOTOR_V2))
+        metrics = evaluate(greedy_policy(model), validation_seeds, env_config(model.interface))
         eligible = metrics["critical_sla_violation_rate"] <= cost_limit
         candidates.append({"seed": seed, "eligible": eligible,
                            "reason": "violação ≤ limite do CMDP" if eligible else "violação acima do limite do CMDP",
@@ -53,7 +56,7 @@ def select(training_dir: Path, seeds: List[int], validation_seeds: List[int] = V
                                           c["validation"]["critical_sla_violation_rate"], c["seed"])) if eligible else None
     return {
         "schema": "xapp-rdl-f2/model-selection/v1",
-        "rule": ("validação nas sementes 8001–8010; elegível se violação do SLA crítico ≤ cost_limit; "
+        "rule": (f"validação nas sementes {(validation_seeds or [0])[0]}–{(validation_seeds or [0])[-1]}; elegível se violação do SLA crítico ≤ cost_limit; "
                  "maior recompensa entre os elegíveis; sem elegível, só RDL-N1"),
         "cost_limit": cost_limit, "validation_seeds": validation_seeds,
         "candidates": candidates,

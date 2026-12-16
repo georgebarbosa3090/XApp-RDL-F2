@@ -61,6 +61,13 @@ class EnvConfig:
     third_probability: float = 0.3         # terceira proponente legítima (77 das 239 disputas gravadas têm três)
     drop_probability: float = 0.2          # janela em que só uma das duas xApps de sempre propõe
 
+    @property
+    def interface(self) -> Optional[str]:
+        return MOTOR_V2 if self.motor else None
+
+    def make(self, seed: int = 0) -> "CalibratedSliceEnv":
+        return CalibratedSliceEnv(self, seed=seed)
+
 
 @dataclass
 class Proposal:
@@ -77,6 +84,8 @@ class StepInfo:
     energy_ratio: float
     cost: float
     chosen: List[Optional[Proposal]] = field(default_factory=list)
+    agent_reward: Optional[List[float]] = None      # sinais por agente (``MappoConfig.per_agent``)
+    agent_cost: Optional[List[float]] = None
 
 
 def canonical_order(proposals) -> List[int]:
@@ -185,8 +194,11 @@ class CalibratedSliceEnv:
     def observe(self, agent: int) -> np.ndarray:
         """O que o ator vê: no modo ``motor``, só o que o motor consegue montar."""
         if self.config.motor:
-            return motor_observation(self.proposals[agent], self.caps[agent] if self.in_force[agent] else None)
+            return self.motor_obs(agent, self.proposals[agent])
         return self._observe_full(agent)
+
+    def motor_obs(self, agent: int, proposals: List[Proposal]) -> np.ndarray:
+        return motor_observation(proposals, self.caps[agent] if self.in_force[agent] else None)
 
     def _observe_full(self, agent: int) -> np.ndarray:
         other = 1 - agent
