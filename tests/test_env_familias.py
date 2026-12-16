@@ -156,6 +156,73 @@ def test_exploration_samples_admissible_actions_with_propensity():
     assert engine.trace_last()["source"] == "EXPLORACAO_N1" and engine.trace_last()["propensity"] > 0.99
 
 
+def _margin_and_handover(node="gnb_0"):
+    a3 = XAppAction(xapp_id="mro", node_id=node, parameter="A3_OFFSET", value=4.0, priority=60)
+    ho = XAppAction(xapp_id="load_balancer", node_id=node, parameter="HANDOVER", value=1.0, priority=70, ue_id=2)
+    return a3, ho
+
+
+def _explorer(in_force, epsilon=0.5, seed=3):
+    engine = HierarchicalReasoning(novo_sdl())
+    engine.complexity_threshold = 0.5
+    engine.committed_lookup = lambda node, target: in_force.get((node, target))
+    engine.enable_exploration(epsilon, seed=seed)
+    return engine
+
+
+def test_exploration_does_not_spend_draws_on_the_side_in_force():
+    """Margem A3 já aplicada contra um handover novo: só se sorteia entre passar e segurar o handover, 50% cada."""
+    a3, ho = _margin_and_handover()
+    conflict = ConflictEvent(ConflictType.INDIRECT, ConflictSeverity.MEDIUM, [ho, a3])
+    engine = _explorer({("gnb_0", "A3_OFFSET"): a3})
+    actions = []
+    for _ in range(200):
+        res = engine.resolve(conflict)
+        t = engine.trace_last()
+        assert t["propensity"] == 0.5 and t["action_probabilities"] == [0.5, 0.0, 0.5, 0.0]   # A3 é o primeiro lado
+        assert t["n1_action"] == KEEP_BOTH and t["side_in_force"] == 0
+        assert ("handover" in str([a.parameter for a in res.winning_actions]).lower()) == (t["family_action"] == KEEP_BOTH)
+        actions.append(t["family_action"])
+    assert 70 < actions.count(HOLD_SECOND) < 130
+    engine = _explorer({("gnb_0", "HANDOVER#ue2"): ho})           # o contrário: handover feito, margem nova
+    engine.resolve(conflict)
+    assert engine.trace_last()["action_probabilities"] == [0.5, 0.5, 0.0, 0.0]
+    engine = _explorer({("gnb_0", "A3_OFFSET"): a3}, epsilon=1e-9)
+    assert engine.resolve(conflict) and engine.trace_last()["source"] == "EXPLORACAO_N1"
+
+
+def test_exploration_keeps_three_actions_when_both_sides_are_new():
+    a3, ho = _margin_and_handover()
+    other = XAppAction(xapp_id="mro", node_id="gnb_0", parameter="A3_OFFSET", value=2.0, priority=60)
+    conflict = ConflictEvent(ConflictType.INDIRECT, ConflictSeverity.MEDIUM, [ho, a3])
+    engine = _explorer({("gnb_0", "A3_OFFSET"): other})           # em vigor está outra margem, não a candidata
+    engine.resolve(conflict)
+    t = engine.trace_last()
+    assert np.allclose(t["action_probabilities"], [2 / 3, 1 / 6, 1 / 6, 0]) and t["side_in_force"] is None
+    engine = _explorer({("gnb_0", "A3_OFFSET"): a3, ("gnb_0", "HANDOVER#ue2"): ho})           # nada novo
+    engine.resolve(conflict)
+    assert engine.trace_last()["source"] == "H_RDL"
+
+
+def test_exploration_in_direct_conflict_still_picks_one_of_the_two():
+    es = XAppAction(xapp_id="energysaver_greenran", node_id="gnb_0", parameter="TX_POWER", value=4.0, priority=70)
+    cco = XAppAction(xapp_id="cco", node_id="gnb_0", parameter="TX_POWER", value=10.0, priority=75)
+    engine = _explorer({("gnb_0", "TX_POWER"): cco})              # segurar a potência em vigor aplica a outra
+    engine.resolve(ConflictEvent(ConflictType.DIRECT, ConflictSeverity.MEDIUM, [es, cco]))
+    assert sorted(engine.trace_last()["action_probabilities"]) == [0.0, 0.0, 0.25, 0.75]
+
+
+def test_n1_choice_of_a_tied_draw_comes_from_the_record():
+    """Com 50% cada, a maior probabilidade não diz mais o que a RDL-N1 faria: vale ``n1_action``."""
+    a3, ho = _prop(4, "mro", 0, "A3_OFFSET", 4.0, 60), _prop(3, "load_balancer", 0, "HANDOVER", 1, 70, ue=2)
+    draw = {"propensity": 0.5, "action_probabilities": [0.5, 0.0, 0.5, 0.0], "source": "EXPLORACAO",
+            "family_action": HOLD_SECOND, "winners": [a3["id"]]}
+    ctx = ef.build_context(M, False, [ho, a3], CELLS, UES, OFFERED, resolution=dict(draw, n1_action=KEEP_BOTH))
+    assert ctx.n1_choice == KEEP_BOTH and ctx.explored == 2
+    assert ef.n1_choice_from(dict(draw, n1_action=None), [["a"], ["b"]], False) == ef.N1_DESCONHECIDA
+    assert ef.n1_choice_from(draw, [["a"], ["b"]], False) == ef.N1_DESCONHECIDA          # registro antigo: empate
+
+
 def test_train_familias_end_to_end(tmp_path):
     from cardl.marl import train_familias as tf
     rng = np.random.default_rng(0)

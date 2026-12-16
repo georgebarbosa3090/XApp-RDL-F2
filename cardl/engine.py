@@ -31,10 +31,11 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
-from src.conflict_types import ConflictEvent, ResolutionAction, ResolutionStrategy, XAppAction
+from src.conflict_types import ConflictEvent, ResolutionAction, ResolutionStrategy, XAppAction, target_parameter
 from src.core.reasoning import Reasoning
 
-from cardl.families import A, HOLD_ACTIONS, FamilyRegistry, classify, involves_test_xapp
+from cardl.families import (A, HOLD_ACTIONS, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH, FamilyRegistry, classify,
+                            involves_test_xapp)
 from cardl.marl.env import ACTION_DIM, OBS_DIM, SLOT_FEATURES, SLOTS
 
 
@@ -50,6 +51,8 @@ class DecisionRecord:
     policy_sha256: Optional[str] = None   # checkpoint da política da família que decidiu
     action: Optional[int] = None          # ação escolhida (HOLD_ACTIONS) pela política da família
     sides: List[List[str]] = field(default_factory=list)   # exploração: ids das candidatas de cada lado
+    n1_action: Optional[int] = None       # exploração: o que a RDL-N1 faria (None: não é uma das ações)
+    side_in_force: Optional[int] = None   # exploração: lado que já estava em vigor
 
 
 class CARDLReasoning(Reasoning):
@@ -63,6 +66,7 @@ class CARDLReasoning(Reasoning):
         self.base_throughput_mbps = float(base_throughput_mbps)
         self.marl_enabled = True
         self.policy = None
+        self.committed_lookup = None          # (nó, alvo) -> ação em vigor na RAN; posto por ``install_reasoning``
         self.policy_sha256: Optional[str] = None
         self.last_decision: Optional[DecisionRecord] = None
         # Grafo de conhecimento da Fase 1 (o mesmo da RDLxApp); fornece o contexto de cada decisão
@@ -163,9 +167,28 @@ class CARDLReasoning(Reasoning):
         candidatas do mesmo (parâmetro, xApp) (``candidate_sides``). A probabilidade da ação tomada vai ao registro
         (``propensity``), com os lados (``sides``), para o treino corrigir o viés da coleta. Quando a RDL-N1 mantém
         só parte de um lado, a escolha dela não é uma das ações e o sorteio é uniforme. Só para coleta de dados,
-        nunca para avaliação."""
+        nunca para avaliação.
+
+        Quando um lado inteiro já está em vigor (a margem A3 aplicada antes, contra um handover novo), segurá-lo não
+        muda a rede: restam dois resultados, deixar passar ou segurar o lado novo. O sorteio é só entre eles, e
+        ``epsilon`` (no máximo 0,5) é a probabilidade de sair da escolha da RDL-N1 (docs/07 §12)."""
         self.explore_epsilon = float(epsilon)
         self.explore_rng = np.random.default_rng(seed)
+
+    def _in_force(self, action: XAppAction) -> bool:
+        """Ação já confirmada pela RAN (o mesmo teste da Fase 1, ``is_incumbent``)."""
+        lookup = self.committed_lookup or getattr(self.memory, "get_committed_action", None)
+        committed = lookup(action.node_id, target_parameter(action)) if callable(lookup) else None
+        return committed is not None and committed.action_id == action.action_id
+
+    @staticmethod
+    def _probabilities_with_side_in_force(held_new: int, held_old: int, n1_choice: Optional[int], eps: float):
+        """Sorteio entre deixar passar e segurar o lado novo. Deixar passar é a ação da RDL-N1, se for essa a dela."""
+        passes = held_old if n1_choice == held_old else KEEP_BOTH
+        if n1_choice is None:
+            return {passes: 0.5, held_new: 0.5}
+        away = min(eps, 0.5)
+        return {a: 1 - away if a == n1_choice else away for a in (passes, held_new)}
 
     def _resolve_by_exploration(self, conflict: ConflictEvent):
         from cardl.families import B, C, D, E, M, candidate_sides
@@ -184,7 +207,14 @@ class CARDLReasoning(Reasoning):
                           if {c.action_id for i in k for c in sides[i]} == kept_ids and mask[a] > 0), None)
         admissible = [a for a in range(len(mask)) if mask[a] > 0]
         eps = self.explore_epsilon
-        if n1_choice is None:                     # RDL-N1 fora das ações admissíveis: sorteio uniforme
+        old = [i for i, side in enumerate(sides) if all(self._in_force(c) for c in side)]
+        if len(old) == 2:                         # nada de novo: a RDL-N1 decide
+            return None, None
+        if old and not direct:
+            held = (HOLD_FIRST, HOLD_SECOND)
+            probs = self._probabilities_with_side_in_force(held[1 - old[0]], held[old[0]], n1_choice, eps)
+            admissible = sorted(probs)
+        elif n1_choice is None:                   # RDL-N1 fora das ações admissíveis: sorteio uniforme
             probs = {a: 1.0 / len(admissible) for a in admissible}
         else:
             probs = {a: eps / len(admissible) + (1 - eps) * (a == n1_choice) for a in admissible}
@@ -193,6 +223,7 @@ class CARDLReasoning(Reasoning):
                                 probabilities=[float(probs.get(a, 0.0)) for a in range(len(mask))], family=self._family)
         record.action = choice
         record.sides = [[c.action_id for c in side] for side in sides]
+        record.n1_action, record.side_in_force = n1_choice, old[0] if old else None
         if choice == n1_choice:
             record.source = "EXPLORACAO_N1"
             return n1, record
@@ -367,8 +398,9 @@ def build_cardl_xapp():
 
 
 def install_reasoning(app: Any, reasoning: CARDLReasoning) -> None:
-    """Põe o raciocínio na xApp: grafo de conhecimento, pesos da A1 20001 e liga/desliga da A1 20002."""
+    """Põe o raciocínio na xApp: grafo de conhecimento, ações em vigor, pesos da A1 20001 e liga/desliga da A1 20002."""
     reasoning.knowledge_graph = app.knowledge_graph
+    reasoning.committed_lookup = app.perception.get_committed_action
     app.reasoning = reasoning
     # O tipo A1 20002 (CARDL_Model_Policy) é definido na Fase 1, fonte única dos esquemas
     previous = app._apply_a1_policy

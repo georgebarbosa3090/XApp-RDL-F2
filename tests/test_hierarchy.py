@@ -115,6 +115,10 @@ def test_attach_installs_router_with_phase1_policies_and_a1_20002():
     reasoning = attach_hierarchical(app, clock=clock)
     assert app.reasoning is reasoning and isinstance(reasoning, HierarchicalReasoning)
     assert reasoning.knowledge_graph is app.knowledge_graph and reasoning.clock is clock
+    power = XAppAction(xapp_id="cco", node_id="gnb_0", parameter="TX_POWER", value=10.0, priority=75)
+    assert not reasoning._in_force(power)
+    app.perception.commit_actions([power])                        # confirmada pela RAN: em vigor
+    assert reasoning._in_force(power)
     assert app.a1_policies.put_policy("20001", "g", {"energy_weight": 0.4})[0]
     assert reasoning.w_energy == 0.4
     assert app.a1_policies.put_policy("20002", "m", {"marl_enabled": False})[0]

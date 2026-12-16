@@ -218,7 +218,7 @@ Por isso a coleta será refeita antes do treino.
 ### 10.3 Protocolo proposto
 
 - **Quando:** depois do fim da cl_pr11, com as duas fases em commits publicados e o WSL atualizado.
-- **Braço:** N12X, ε = 0,5, com a semente da exploração igual à da execução. O N12X só coleta dados e nunca entra em comparação de braços.
+- **Braço:** N12X, ε = 0,5, com a semente da exploração igual à da execução. Com um lado já em vigor, vale o sorteio do §12. O N12X só coleta dados e nunca entra em comparação de braços.
 - **Cenários:** os que geraram conflitos das famílias na primeira coleta: S2 (C), S4 (D e E) e S5 (M). Os demais (S9, S11, S13, S15) não geraram conflito de família na RDL-N2 e ficam de fora.
 - **Sementes:** novas, disjuntas das campanhas registradas. O número fica para o autor decidir com estas taxas da primeira coleta, em sorteios fora da escolha da RDL-N1 por semente: C 1,8; E 2,6; M 2,8; D cerca de 24 com duas candidatas, mais a parte `INTER_CELL` que agora entra. Para chegar a cerca de 100 sorteios fora da RDL-N1 por família seriam cerca de 55 sementes do S2, 40 do S4 e 35 do S5. O S4 leva de 3 a 4,5 h por execução nesta máquina.
 - **Depois:** treino por família com correção pela probabilidade registrada; seleção pelo critério de sempre (uma política só é ligada se superar a RDL-N1 sem passar do limite de custo; senão, a família fica com a RDL-N1); e o pré-registro 12, escrito antes de olhar a avaliação.
@@ -238,3 +238,25 @@ Por isso a coleta será refeita antes do treino.
 | Ação já em vigor recebia efeito sorteado | a política era premiada ou punida por algo que não muda a rede | manter ou segurar uma ação já em vigor não tem efeito nem custo |
 
 Uma política só é ligada se superar a RDL-N1 sem passar do limite de custo (§8). Sem isso, a família continua com a RDL-N1. Falta a nova coleta N12X (§10.3), feita com o código corrigido da Fase 1.
+
+## 12. Sorteio sem gastar casos com ações já em vigor (2026-12-16)
+
+**Problema.** No S5 pelo RIC real, os conflitos da família M são quase sempre uma margem A3 aplicada antes contra um handover novo do Load Balancer. Segurar a margem não muda a rede, porque ela já está em vigor. Com três ações e ε = 0,5, só 1 em cada 6 sorteios trazia o dado que falta: o handover segurado.
+
+**Mudança** (`cardl/engine.py`, `_resolve_by_exploration`). Quando um lado inteiro já está em vigor, o sorteio fica entre os dois resultados possíveis: deixar passar ou segurar o lado novo. O ε (no máximo 0,5) passa a ser a probabilidade de sair da escolha da RDL-N1; com ε = 0,5, são 50% para cada um. Vale para as famílias B, C, D e M, com um ou vários candidatos por lado.
+
+- **Sem mudança:** os dois lados novos (três ações) e os conflitos diretos, em que segurar a ação em vigor aplica a outra.
+- **Os dois lados em vigor:** não há sorteio; decide a RDL-N1.
+- **O que está em vigor:** vem de `Perception.get_committed_action`, da Fase 1, ligado em `install_reasoning`. É o mesmo teste que a Fase 1 usa para não reenviar uma ação.
+- **Registro:** ganha `n1_action` (o que a RDL-N1 faria) e `side_in_force` (o lado em vigor). Com 50% cada, a maior probabilidade não revela mais a escolha da RDL-N1, e o treinador precisa dela para validar. Registros antigos continuam lidos pela regra do §11.
+
+Medida com os 9 conflitos da família M das cinco execuções `leve2` do S5, 20 sorteios por conflito:
+
+| Sorteio | Handover segurado | Margem em vigor segurada (sem efeito) | Igual à RDL-N1 |
+| :-- | --: | --: | --: |
+| Antes | 30 (17%) | 33 (18%) | 117 (65%) |
+| Agora | 95 (53%) | 0 | 85 (47%) |
+
+Descrição: decisões refeitas com as propostas e o KPM gravados, fora da simulação; nenhum handover segurado foi enviado. Não mede o efeito na rede.
+
+Com 1,8 conflito da família M por execução, cerca de 100 handovers segurados pedem perto de 110 execuções do S5, contra 330 antes. É uma estimativa grosseira, de só cinco execuções.

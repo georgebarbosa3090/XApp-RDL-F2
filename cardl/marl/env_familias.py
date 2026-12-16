@@ -164,9 +164,13 @@ def split_sides(cands: List[Any], key=lambda c: (c["parameter"], c["xapp_id"])) 
 def n1_choice_from(resolution: Dict[str, Any], side_ids: Sequence[Sequence[str]], direct: bool) -> int:
     """Decisão da RDL-N1 no conflito, como ação de ``HOLD_ACTIONS``, ou ``N1_DESCONHECIDA``.
 
-    Num sorteio (N12X) ``winners`` é a ação sorteada; a da RDL-N1 é a de maior probabilidade registrada. Empate
-    quer dizer que a decisão dela não era uma das ações. Se o MAPPO decidiu, ``winners`` também não é dela."""
+    Num sorteio (N12X) ``winners`` é a ação sorteada; a da RDL-N1 vem em ``n1_action`` (nulo: não era uma das ações).
+    Registros sem esse campo: é a de maior probabilidade, e empate quer dizer que não era uma das ações. Se o MAPPO
+    decidiu, ``winners`` também não é dela."""
     mask = action_mask(direct)
+    if resolution.get("propensity") and "n1_action" in resolution:
+        a = resolution["n1_action"]
+        return int(a) if a is not None and mask[int(a)] > 0 else N1_DESCONHECIDA
     probs = resolution.get("action_probabilities")
     if resolution.get("propensity") and probs:
         top = [i for i, p in enumerate(probs) if p >= max(probs) - 1e-9]

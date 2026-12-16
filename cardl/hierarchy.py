@@ -110,6 +110,7 @@ class HierarchicalReasoning(CARDLReasoning):
         if record is not None and record.source.startswith("EXPLORACAO"):
             self._last_trace.update(family_action=record.action, propensity=record.confidence,
                                     action_probabilities=record.probabilities, explore_sides=record.sides,
+                                    n1_action=record.n1_action, side_in_force=record.side_in_force,
                                     fallback_reason="")
         return resolution
 

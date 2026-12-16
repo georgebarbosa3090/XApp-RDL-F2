@@ -67,7 +67,7 @@ def _resolutions(window: Dict[str, Any]) -> List[Dict[str, Any]]:
                     "strategy": r.get("strategy"), "involved": r.get("involved"), "winners": r.get("winners"),
                     **{k: r.get(k) for k in ("level", "complexity", "route_reason", "source", "fallback_reason",
                                              "kg_recent_conflicts", "propensity", "family_action",
-                                             "action_probabilities", "explore_sides")
+                                             "action_probabilities", "explore_sides", "n1_action", "side_in_force")
                        if k in r}})
     return out
 
