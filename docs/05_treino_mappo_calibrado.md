@@ -202,3 +202,65 @@ Descrição: uma candidata pode ter o maior teto e a maior prioridade, por isso 
 - Nada aqui é evidência de RAN. Trocar o modelo em uso pede antes uma comparação com a RDL-N1 no RIC real, e os resultados N12 anteriores deixam de ser comparáveis nas disputas de PRB.
 
 **Primeiro teste no RIC real (2026-12-16).** No S8 do NORI v3.00, com quatro xApps e cinco sementes, o modelo novo decidiu 35 disputas de PRB, todas mantendo o teto em vigor. As escolhas foram as mesmas da RDL-N1, e a vazão empatou. Os dois mantiveram um teto de 79 %, que rendeu 224,6 Mb/s no total, contra 278,0 Mb/s medidos com 35 %. O modelo não vê essa perda, porque não recebe a vazão nem a satisfação por fatia. Plano, desvios e resultado: pré-registro 14 da Fase 1.
+
+## 8. Retreino com KPM por fatia: plano (2026-12-16)
+
+**Em resumo.** O próximo modelo verá a vazão, a satisfação e a ocupação da cota de cada fatia, que faltavam no teste do S8 (§7). O código, o ambiente e o critério estão prontos, no ramo local `feat/mappo-a-kpm-por-fatia`. **O treino definitivo ainda não foi feito**, e o modelo em uso não muda.
+
+**O que estava errado no ambiente das §1 e §7.** Cada fatia tinha um teto próprio, sem relação com o da outra. No RIC real há um teto por célula: a eMBB recebe `v` % dos PRBs e as demais fatias, `100 − v`. O ambiente não podia ensinar essa troca.
+
+**O que o modelo passa a ver.** O KPM que a Fase 1 já entrega ao raciocínio (`observe_kpm`), sem mudança na Fase 1. Para a eMBB e para as demais fatias juntas:
+
+| Entrada | O que diz | No S8 com teto de 79 % |
+| :-- | :-- | :-- |
+| Satisfação (vazão / oferta) | quanto falta atender | eMBB 49 %, URLLC 26 % |
+| Ocupação da cota | se o teto limita a fatia | eMBB 43 % (sobra), URLLC 85 % (cheia) |
+| Necessidade de PRB | quanto a fatia usaria para a oferta inteira | calculada da oferta e do uso de PRB |
+
+Descrição: valores medidos em `experiments/closed_loop/resposta_ao_teto.json`. Entram também o teto em vigor, o uso de PRB, o atraso e as propostas. Sem esse KPM, a decisão volta à RDL-N1, com o motivo registrado.
+
+**O ambiente novo** (`cardl/marl/env_celula.py`, opção `--celula`):
+
+- **Resposta da RAN:** a vazão da fatia é o menor valor entre a oferta, o que os UEs conseguem usar e a cota. Com os valores do S8, reproduz a menos de 2 % as vazões medidas com 35, 70, 79 e 80 %.
+- **Propostas:** são as classes reais das xApps da Fase 1 (RANSlicer, isac_radar, qSlice e eMBB throughput), em malha fechada. Os tetos e as prioridades delas são sorteados, exceto as prioridades da RANSlicer, para a prioridade não indicar a resposta certa.
+- **Carga:** sorteada por episódio, com faixas tiradas das execuções gravadas. Em 40 % das células só há eMBB, como no S5, no S11 e no S14; ali, reservar PRB é desperdício.
+- **Objetivo:** 60 % do peso na satisfação da outra fatia e 40 % na da eMBB, menos uma penalidade por troca de teto. O custo do CMDP é a violação evitável: a outra fatia ficar abaixo de 95 % do que a melhor opção disponível daria. O termo de energia saiu, porque o teto só divide os PRBs entre as fatias.
+
+**Uma referência a mais.** A `REGRA_KPM` é uma regra fixa que usa o mesmo KPM do modelo, sem aprendizado. Se o modelo não a superar, o ganho vem da informação, e não do aprendizado, e o certo é usar a regra.
+
+**Critério, fixado antes do treino** (`experiments/closed_loop/comparar_celula.py`):
+
+1. treino com as sementes 101, 102 e 103, 8.000 episódios cada; escolha pela regra da §3, com 100 episódios de validação (8001–8100);
+2. teste em 1.000 episódios nunca vistos (9201–10200): violação evitável de no máximo 5 %, e recompensa acima da RDL-N1 **e** da regra fixa, com o IC 95 % da diferença todo acima de zero;
+3. nas 70 disputas gravadas no S8 (pré-registro 14 da Fase 1), trocar os 79 % pelos 40 % da isac_radar em todas.
+
+Só com os três itens o modelo vai a um teste no RIC real, com pré-registro próprio. Reprovado, o resultado é registrado do mesmo jeito.
+
+```bash
+python -m cardl.marl.train --celula --seeds 101 102 103 --out experiments/training_celula
+python -m cardl.marl.select --training-dir experiments/training_celula --seeds 101 102 103 --out experiments/training_celula/selection.json
+python experiments/closed_loop/comparar_celula.py --selecao experiments/training_celula/selection.json --runs <execuções>/s8mappo_S8_* --out experiments/training_celula/comparacao.json
+```
+
+**Ensaio de 2026-12-16** (sementes de treino 1 e 2, 200 episódios separados para isso, 7001–7200). Serve para saber se o treino funciona; não conta para o critério.
+
+| Política | Recompensa | Violação evitável | Acerto nas disputas em que a escolha importa |
+| :-- | --: | --: | --: |
+| Modelo do ensaio (semente 1) | 28,85 | 2,2 % | 84,2 % |
+| Regra fixa com o mesmo KPM | 28,30 | 0,6 % | 95,4 % |
+| RDL-N1 | 28,06 | 10,9 % | 55,5 % |
+| B2 (maior prioridade) | 27,17 | 0,5 % | 47,5 % |
+| Melhor escolha possível em cada janela | 29,13 | 0,4 % | 100,0 % |
+
+Descrição: `experiments/training_celula/ensaio.json`. O acerto é medido em 3887 disputas, sobre os mesmos estados para todas as políticas.
+
+- O modelo ganhou 0,80 (IC 95 %: 0,35 a 1,23) sobre a RDL-N1 e 0,55 (IC 95 %: 0,14 a 0,98) sobre a regra fixa. Nas 70 disputas do S8, trocou 79 % por 40 % em todas.
+- **O resultado varia com a semente.** A semente 2 foi barrada na validação, com 8,0 % de violação (limite de 5 %); a semente 1 teve 3,6 %. O treino definitivo pode não ter nenhum modelo aprovado.
+- **O modelo acerta menos que a regra fixa em cada disputa, mas recebe mais recompensa no episódio.** As duas medidas são diferentes: o acerto olha só a janela seguinte, sobre estados da trajetória da RDL-N1.
+- **Ajustes feitos nos ensaios.** Com uma recompensa única para as duas células, o modelo empatava com a RDL-N1 e perdia da regra fixa. O treino passou a usar recompensa por célula, descontada do melhor resultado possível com aquela carga, e a aprender só onde havia escolha (`MappoConfig.per_agent`). As faixas de eficiência, de uso por UE e de atraso foram alargadas para cobrir o S12 e o NORI. As sementes 9001–9200 foram vistas no primeiro ensaio e por isso saíram do teste.
+
+**Limites.**
+
+- O ambiente é um modelo simples da célula, não a RAN: sem interferência entre células, sem mobilidade e sem a histerese do Safety Guard.
+- A oferta por UE vem do arquivo do cenário. Numa rede real, teria de ser estimada.
+- A ocupação da cota supõe a mesma eficiência de rádio nas duas fatias, como fazem as xApps da Fase 1.
