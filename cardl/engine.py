@@ -175,10 +175,15 @@ class CARDLReasoning(Reasoning):
         self.explore_epsilon = float(epsilon)
         self.explore_rng = np.random.default_rng(seed)
 
+    def committed_action(self, node_id: str, target: str) -> Optional[XAppAction]:
+        """Ação em vigor no alvo (``target_parameter``), ou ``None``. Na aplicação real ela está na percepção da Fase 1
+        (``committed_lookup``); o SDL (``SdlRepository``) não a guarda."""
+        lookup = self.committed_lookup or getattr(self.memory, "get_committed_action", None)
+        return lookup(node_id, target) if callable(lookup) else None
+
     def _in_force(self, action: XAppAction) -> bool:
         """Ação já confirmada pela RAN (o mesmo teste da Fase 1, ``is_incumbent``)."""
-        lookup = self.committed_lookup or getattr(self.memory, "get_committed_action", None)
-        committed = lookup(action.node_id, target_parameter(action)) if callable(lookup) else None
+        committed = self.committed_action(action.node_id, target_parameter(action))
         return committed is not None and committed.action_id == action.action_id
 
     @staticmethod
@@ -285,10 +290,7 @@ class CARDLReasoning(Reasoning):
         report = self.kpm_by_node.get(node, self.latest_kpm)
         thp = getattr(report, "drb_thp_dl", None) if report is not None and report.node_id == node else None
         demand = min(1.0, float(thp) / self.base_throughput_mbps) if thp else 0.5
-        committed = None
-        get_committed = getattr(self.memory, "get_committed_action", None)
-        if callable(get_committed):
-            committed = get_committed(node, "PRB_QUOTA")
+        committed = self.committed_action(node, "PRB_QUOTA")
         cap = float(committed.value) if committed is not None else 50.0
         base = 2
         obs[base + 0] = demand

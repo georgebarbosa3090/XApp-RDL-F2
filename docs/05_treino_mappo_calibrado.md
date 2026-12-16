@@ -4,7 +4,7 @@ Este documento descreve como o modelo da RDL-N2 (família A: disputa direta de t
 
 **Em vigor:** o retreino de 2026-12-14, semente 101, checkpoint `experiments/training_20261214/mappo_seed101/actor_critic.pt` (sha256 `bbbef58d8b6337279663c45d6e70395aeae2ce1a6a78555354df841114fdd6cd`). É o modelo carregado nos braços N12 e N12G da campanha em malha fechada da Fase 1 (pré-registro 11).
 
-**Limite:** o ambiente é um substituto calibrado (`publication_eligible: false`). Ganho nele não é evidência de RAN. A evidência vem da malha fechada com ns-3 e da bancada NORI, na Fase 1.
+**Limite:** o ambiente é um substituto calibrado (`publication_eligible: false`). Ganho nele não é evidência de RAN, e hoje ele não chega ao uso real (§6). A evidência vem da malha fechada com ns-3 e da bancada NORI, na Fase 1.
 
 ## 1. Resultado em vigor (retreino de 2026-12-14)
 
@@ -113,3 +113,41 @@ A seleção pelo critério da §3 deu o mesmo resultado do retreino: 101 selecio
 Uma rodada anterior a essa, com a árvore com alterações e sem `set_determinism`, deu números diferentes para a mesma semente e foi descartada. Foi ela que motivou o determinismo da §4.
 
 Até 2026-12-15 este documento dizia "~15 min por semente" para o primeiro treino. Os manifestos registram de 158 a 283 s.
+
+## 6. Do treino ao uso: teto em vigor, ordem das candidatas e no-op (2026-12-16)
+
+**Em resumo.** O motor observava sempre um teto de PRB de 50 %. A correção não muda nenhuma das 101 decisões gravadas em que se conhece o teto em vigor. A medição mostrou dois problemas maiores, ainda sem correção: a escolha do modelo depende da ordem em que as propostas chegam, e o ganho da §1 não chega ao uso real.
+
+**O defeito corrigido.** `CARDLReasoning._observation` procurava o teto em vigor no SDL, que não o guarda. Agora ele vem da percepção da Fase 1 (`committed_action`, `cardl/engine.py`). Sem teto confirmado, o valor continua em 50 %, o ponto de partida do treino. A família C tinha o mesmo defeito em `env_handover_prb.py`, num caminho que só os testes usam; recebeu a mesma correção.
+
+**Efeito nas disputas gravadas.** São 239 disputas diretas de teto de PRB em 118 execuções da bancada NORI, refeitas com o modelo em uso (`bbbef58d…`):
+
+| Pergunta | Disputas | Resultado |
+| :-- | --: | :-- |
+| O teto em vigor muda a escolha? | 101 com teto conhecido | em nenhuma, nos 20 níveis de vazão testados (5 a 100 % da base) |
+| Que candidata o modelo escolhe? | 239 | a primeira da lista em 236 |
+| Inverter a ordem das candidatas muda a escolha? | 239 | em todas |
+| A escolha difere da que a RDL-N1 tomou? | 238 | em 103 |
+
+Descrição: saída de `experiments/closed_loop/efeito_teto_observado.py`, em `efeito_teto_observado.json`. Das 239 disputas, 238 foram decididas pela RDL-N1; a tabela diz o que o modelo escolheria. Nas 138 sem teto confirmado, as três últimas linhas supõem 100 %; trocar os 50 % do motor por 100 % mudaria 5 delas. A única decisão real do MAPPO (S8, semente 9604, com o modelo anterior) foi reproduzida com a mesma confiança, 0,98892, e também não muda com o teto certo.
+
+**Efeito no ambiente calibrado.** Episódios de teste da §1, modelo em uso:
+
+| O que o modelo recebe | Recompensa (maior é melhor) | SLA crítico violado | PRBs ativos |
+| :-- | --: | --: | --: |
+| Observação completa do treino | 69,10 | 1,9 % | 33,8 % |
+| Só o teto fixo em 50 % | 68,92 | 0,4 % | 35,4 % |
+| Só a outra fatia fixa | 63,13 | 0,6 % | 68,5 % |
+| Só a satisfação fixa em 1 | 62,73 | 4,4 % | 23,6 % |
+| Só o no-op entregue à RDL-N1 | 67,05 | 0,0 % | 38,6 % |
+| Como no motor, antes e depois da correção | 67,05 | 0,0 % | 38,6 % |
+| RDL-N1 | 67,05 | 0,0 % | 38,6 % |
+
+Descrição: cada linha muda só o que está indicado em relação à primeira. A penúltima junta todas as diferenças; ali, as 3.840 decisões são iguais antes e depois da correção. O ambiente é um substituto calibrado e não é evidência de RAN.
+
+**Os dois problemas abertos:**
+
+1. **Ordem das candidatas.** No treino, a primeira posição é sempre do RANSlicer e a segunda, da EnergySaver. No uso, a ordem é a do conflito. Os números acima indicam que o modelo aprendeu a posição, não o conteúdo da proposta.
+2. **No-op.** O ganho sobre a RDL-N1 vem de manter o teto atual. No motor, essa escolha volta à RDL-N1, e as duas políticas ficam iguais no ambiente calibrado. Os campos fixos da observação (outra fatia e satisfação) também afastam o uso do treino.
+
+Enquanto isso não for resolvido, uma decisão da família A tomada pelo MAPPO não deve ser lida como resultado do aprendizado. Nas execuções N12 da malha nativa guardadas na máquina do autor, o MAPPO não decidiu nenhum conflito. As campanhas que rodaram em outro servidor não foram conferidas aqui.

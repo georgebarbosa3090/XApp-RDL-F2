@@ -287,13 +287,12 @@ def hold_mask(prb_incumbent: bool) -> np.ndarray:
 
 
 def _prb_incumbent(reasoning, prb) -> bool:
-    get_committed = getattr(getattr(reasoning, "memory", None), "get_committed_action", None)
-    committed = get_committed(prb.node_id, "PRB_QUOTA") if callable(get_committed) else None
+    committed = reasoning.committed_action(prb.node_id, "PRB_QUOTA")
     return committed is not None and getattr(committed, "action_id", None) == prb.action_id
 
 
 def mask_from_reasoning(reasoning, candidates: list) -> np.ndarray:
-    """Máscara de um conflito real: o teto é incumbente quando é a ação confirmada na memória da Fase 1."""
+    """Máscara de um conflito real: o teto é incumbente quando é a ação confirmada pela RAN na Fase 1."""
     _, prb = order_candidates(candidates)[:2]
     return hold_mask(_prb_incumbent(reasoning, prb))
 
@@ -304,15 +303,12 @@ def order_candidates(candidates: list) -> list:
 
 
 def observe_from_reasoning(reasoning, candidates: list) -> np.ndarray:
-    """Observação de um conflito real a partir do que o raciocínio da Fase 1 recebe: teto confirmado na memória,
+    """Observação de um conflito real a partir do que o raciocínio da Fase 1 recebe: teto confirmado pela RAN,
     valores e prioridades das candidatas. Carga das células, RSRP, SINR e satisfação do UE não chegam ao
     raciocínio pelo ``KPMReport`` atual e ficam no valor neutro (0,5), como na família A; levá-los até aqui é
     pré-requisito para usar a política na malha fechada."""
     ho, prb = order_candidates(candidates)[:2]
-    committed = None
-    get_committed = getattr(getattr(reasoning, "memory", None), "get_committed_action", None)
-    if callable(get_committed):
-        committed = get_committed(prb.node_id, "PRB_QUOTA")
+    committed = reasoning.committed_action(prb.node_id, "PRB_QUOTA")
     cap_src = float(committed.value) if committed is not None else 100.0
     c = Context(load_src=0.5, load_dst=0.5, cap_src=cap_src, cap_new=float(prb.value), rsrp_gap_db=0.0,
                 sinr_db=10.0, ue_sat=0.5, prio_ho=int(ho.priority), prio_prb=int(prb.priority),
