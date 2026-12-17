@@ -14,7 +14,7 @@ dependencies = [
     # fonte única na Fase 1, fixada por commit. Para desenvolvimento local:
     #   uv pip install -e ../XApp-RDL-F1
     # extra oran: ricsdl (cliente do SDL do RIC); a Fase 1 exige o DBaaS desde 0fb61695
-    "xapp-rdl-f1[oran] @ git+https://github.com/georgebarbosa3090/XApp-RDL-F1@609a8d31",
+    "xapp-rdl-f1[oran] @ git+https://github.com/georgebarbosa3090/XApp-RDL-F1@551acaba",
     "numpy>=1.24.0",
     "torch>=2.0.0",
 ]

@@ -93,6 +93,22 @@ class ResponseModel:
         return d
 
 
+MAX_WEIGHT = 10.0      # teto do peso inverso, para um sorteio raro não dominar o ajuste
+
+
+def propensity_weight(propensity: Optional[float]) -> float:
+    return min(MAX_WEIGHT, 1.0 / float(propensity)) if propensity else 1.0
+
+
+def weighted_median(pairs: Sequence[Tuple[float, float]]) -> float:
+    """Mediana de (valor, peso); com pesos iguais, é a mediana comum."""
+    v, w = np.array([p[0] for p in pairs]), np.array([p[1] for p in pairs])
+    if np.all(w == w[0]):
+        return float(np.median(v))
+    order = np.argsort(v, kind="stable")
+    return float(v[order][np.searchsorted(np.cumsum(w[order]), w.sum() / 2.0)])
+
+
 def fit_response(handovers: Sequence[Dict], contexts: Sequence[Context] = (), l2: float = 1.0) -> ResponseModel:
     """Calibra o modelo com eventos de handover da malha fechada (``extrair_transicoes.py``: campos
     ``rsrp_gap_db``, ``load_dst``, ``sat_before``, ``sat_after``, ``lost``) e contextos de conflitos reais.
@@ -101,22 +117,24 @@ def fit_response(handovers: Sequence[Dict], contexts: Sequence[Context] = (), l2
     satisfação depois do handover por faixa de carga do destino, entre os eventos sem perda (absoluta, porque a
     razão depois/antes explode nos UEs quase sem vazão antes); faixa sem eventos usa a mediana geral."""
     ev = [h for h in handovers if h.get("rsrp_gap_db") is not None]
+    # handover liberado por sorteio (N12X): peso inverso da probabilidade registrada; sem sorteio, peso 1
+    peso = np.array([propensity_weight(h.get("propensity")) for h in ev])
     a, b = -5.0, 0.0
     if ev:
         x = np.array([float(h["rsrp_gap_db"]) for h in ev])
         y = np.array([1.0 if h.get("lost") else 0.0 for h in ev])
         X = np.stack([np.ones_like(x), x], axis=1)
-        rate = float(np.clip(y.mean(), 1e-3, 1 - 1e-3))
+        rate = float(np.clip(np.average(y, weights=peso), 1e-3, 1 - 1e-3))
         w = np.array([math.log(rate / (1 - rate)), 0.0])   # começa na taxa média de perdas
 
         def objective(v):   # log-verossimilhança negativa + L2 na inclinação
             z = np.clip(X @ v, -50, 50)
-            return float(np.sum(np.logaddexp(0.0, z) - y * z) + 0.5 * l2 * v[1] ** 2)
+            return float(np.sum(peso * (np.logaddexp(0.0, z) - y * z)) + 0.5 * l2 * v[1] ** 2)
 
         for _ in range(100):   # Newton amortecido: meio passo enquanto a função objetivo não cair
             p = 1.0 / (1.0 + np.exp(-np.clip(X @ w, -50, 50)))
-            g = X.T @ (p - y) + l2 * np.array([0.0, w[1]])
-            H = X.T @ (X * (p * (1 - p))[:, None]) + l2 * np.diag([1e-6, 1.0])
+            g = X.T @ (peso * (p - y)) + l2 * np.array([0.0, w[1]])
+            H = X.T @ (X * (peso * p * (1 - p))[:, None]) + l2 * np.diag([1e-6, 1.0])
             step = np.linalg.solve(H, g)
             f0, s = objective(w), 1.0
             while objective(w - s * step) > f0 and s > 1e-6:
@@ -125,12 +143,12 @@ def fit_response(handovers: Sequence[Dict], contexts: Sequence[Context] = (), l2
             if np.max(np.abs(s * step)) < 1e-8:
                 break
         a, b = float(w[0]), float(w[1])
-    after: List[List[float]] = [[], [], []]
-    for h in ev:
+    after: List[List[Tuple[float, float]]] = [[], [], []]
+    for h, w in zip(ev, peso):
         if not h.get("lost") and h.get("sat_after") is not None and h.get("load_dst") is not None:
-            after[_load_bin(float(h["load_dst"]))].append(min(1.0, float(h["sat_after"])))
+            after[_load_bin(float(h["load_dst"]))].append((min(1.0, float(h["sat_after"])), float(w)))
     pooled = [v for r in after for v in r]
-    sat = tuple(float(np.median(r)) if r else float(np.median(pooled)) for r in after) if pooled else None
+    sat = tuple(weighted_median(r or pooled) for r in after) if pooled else None
     ctx = tuple(contexts) or ResponseModel.prior().contexts
     return ResponseModel(contexts=ctx, loss_a=a, loss_b=b, sat_after_ho=sat, source="calibrado",
                          n_handovers=len(ev))
@@ -269,13 +287,12 @@ def hold_mask(prb_incumbent: bool) -> np.ndarray:
 
 
 def _prb_incumbent(reasoning, prb) -> bool:
-    get_committed = getattr(getattr(reasoning, "memory", None), "get_committed_action", None)
-    committed = get_committed(prb.node_id, "PRB_QUOTA") if callable(get_committed) else None
+    committed = reasoning.committed_action(prb.node_id, "PRB_QUOTA")
     return committed is not None and getattr(committed, "action_id", None) == prb.action_id
 
 
 def mask_from_reasoning(reasoning, candidates: list) -> np.ndarray:
-    """Máscara de um conflito real: o teto é incumbente quando é a ação confirmada na memória da Fase 1."""
+    """Máscara de um conflito real: o teto é incumbente quando é a ação confirmada pela RAN na Fase 1."""
     _, prb = order_candidates(candidates)[:2]
     return hold_mask(_prb_incumbent(reasoning, prb))
 
@@ -286,15 +303,12 @@ def order_candidates(candidates: list) -> list:
 
 
 def observe_from_reasoning(reasoning, candidates: list) -> np.ndarray:
-    """Observação de um conflito real a partir do que o raciocínio da Fase 1 recebe: teto confirmado na memória,
+    """Observação de um conflito real a partir do que o raciocínio da Fase 1 recebe: teto confirmado pela RAN,
     valores e prioridades das candidatas. Carga das células, RSRP, SINR e satisfação do UE não chegam ao
     raciocínio pelo ``KPMReport`` atual e ficam no valor neutro (0,5), como na família A; levá-los até aqui é
     pré-requisito para usar a política na malha fechada."""
     ho, prb = order_candidates(candidates)[:2]
-    committed = None
-    get_committed = getattr(getattr(reasoning, "memory", None), "get_committed_action", None)
-    if callable(get_committed):
-        committed = get_committed(prb.node_id, "PRB_QUOTA")
+    committed = reasoning.committed_action(prb.node_id, "PRB_QUOTA")
     cap_src = float(committed.value) if committed is not None else 100.0
     c = Context(load_src=0.5, load_dst=0.5, cap_src=cap_src, cap_new=float(prb.value), rsrp_gap_db=0.0,
                 sinr_db=10.0, ue_sat=0.5, prio_ho=int(ho.priority), prio_prb=int(prb.priority),

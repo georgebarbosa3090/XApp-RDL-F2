@@ -40,6 +40,7 @@ ACTION_DIM = SLOTS + 1         # + no-op
 SLOT_FEATURES = 4              # presente, valor/100, prioridade/100, vem de xApp de energia
 OBS_DIM = N_AGENTS + 5 + SLOTS * SLOT_FEATURES
 GLOBAL_DIM = N_AGENTS * OBS_DIM + 2
+MOTOR_V2 = "motor-v2"          # checkpoint treinado com a observação e as ações do motor (``EnvConfig.motor``)
 
 
 @dataclass
@@ -54,6 +55,18 @@ class EnvConfig:
     energy_factor: float = 0.6
     rogue_probability: float = 0.1
     demand_noise: float = 0.05
+    # Condições do uso real (docs/05 §7): observação que o motor consegue montar, propostas em ordem aleatória, sem as
+    # que o Safety Guard barra, e "manter o teto" só depois de haver teto confirmado. Desligado: ambiente da §1.
+    motor: bool = False
+    third_probability: float = 0.3         # terceira proponente legítima (77 das 239 disputas gravadas têm três)
+    drop_probability: float = 0.2          # janela em que só uma das duas xApps de sempre propõe
+
+    @property
+    def interface(self) -> Optional[str]:
+        return MOTOR_V2 if self.motor else None
+
+    def make(self, seed: int = 0) -> "CalibratedSliceEnv":
+        return CalibratedSliceEnv(self, seed=seed)
 
 
 @dataclass
@@ -71,6 +84,27 @@ class StepInfo:
     energy_ratio: float
     cost: float
     chosen: List[Optional[Proposal]] = field(default_factory=list)
+    agent_reward: Optional[List[float]] = None      # sinais por agente (``MappoConfig.per_agent``)
+    agent_cost: Optional[List[float]] = None
+
+
+def canonical_order(proposals) -> List[int]:
+    """Ordem em que o motor apresenta as candidatas: a decisão não pode depender da ordem de chegada."""
+    return sorted(range(len(proposals)), key=lambda i: (-proposals[i].priority, float(proposals[i].value),
+                                                        proposals[i].xapp_id))
+
+
+def motor_observation(proposals, cap_in_force: Optional[float]) -> np.ndarray:
+    """Observação da família A no uso real (``MOTOR_V2``), a mesma no treino e no motor. A demanda, a satisfação e a
+    outra fatia não chegam ao raciocínio por fatia e ficam em valores fixos."""
+    obs = np.zeros(OBS_DIM, dtype=np.float32)
+    obs[0 if max(p.priority for p in proposals) >= 90 else 1] = 1.0
+    obs[N_AGENTS:N_AGENTS + 5] = (0.5, 0.5, (50.0 if cap_in_force is None else cap_in_force) / 100.0, 0.5, 1.0)
+    for k, p in enumerate(proposals[:SLOTS]):
+        j = N_AGENTS + 5 + k * SLOT_FEATURES
+        obs[j:j + SLOT_FEATURES] = (1.0, min(float(p.value), 150.0) / 100.0, p.priority / 100.0,
+                                    float(p.xapp_id.casefold().startswith("energy")))
+    return obs
 
 
 class CalibratedSliceEnv:
@@ -85,6 +119,7 @@ class CalibratedSliceEnv:
         self.caps = [50.0, 50.0]
         self.demand = [0.5, 0.5]
         self.proposals: List[List[Proposal]] = [[], []]
+        self.in_force: List[Optional[Proposal]] = [None, None]     # proposta que pôs o teto atual (modo ``motor``)
 
     # ------------------------------------------------------------------ dinâmica
     def _demand_profile(self, t: int) -> Tuple[float, float]:
@@ -118,18 +153,54 @@ class CalibratedSliceEnv:
                      Proposal("energysaver", energy, 65, True)]
             if self.rng.random() < cfg.rogue_probability:
                 props.append(Proposal("rogue", 150.0, 50, False))
-            self.proposals.append(props)
+            self.proposals.append(self._motor_proposals(s, props) if cfg.motor else props)
+
+    def _motor_proposals(self, s: int, props: List[Proposal]) -> List[Proposal]:
+        cfg = self.config
+        if self.rng.random() < cfg.drop_probability:
+            props.pop(int(self.rng.integers(2)))
+        if self.rng.random() < cfg.third_probability:
+            props.append(Proposal("terceira", float(self.rng.integers(10, 101)), int(self.rng.choice([60, 75, 85])), False))
+        props = [p for p in props if self.safety_guard(s, p)][:SLOTS]
+        return [props[i] for i in self.rng.permutation(len(props))]
 
     def action_mask(self, agent: int) -> np.ndarray:
         mask = np.zeros(ACTION_DIM, dtype=np.float32)
         for k, p in enumerate(self.proposals[agent][:SLOTS]):
             if self.safety_guard(agent, p):
                 mask[k] = 1.0
-        mask[SLOTS] = 1.0  # no-op sempre admissível
+        if self.config.motor and not self.contested(agent):
+            # sem disputa o raciocínio não é chamado: a Fase 1 aplica a de maior prioridade (a mais recente no empate)
+            props = self.proposals[agent]
+            mask[:] = 0.0
+            mask[max(range(len(props)), key=lambda k: (props[k].priority, k))] = 1.0
+            return mask
+        # no-op sempre admissível; no modo ``motor``, só com teto confirmado
+        mask[SLOTS] = float(not self.config.motor or self.in_force[agent] is not None)
         return mask
+
+    def opponent_in_force(self, agent: int) -> Optional[Proposal]:
+        """A ação em vigor, quando disputa: é de uma xApp que não propôs nesta janela (percepção da Fase 1)."""
+        old = self.in_force[agent]
+        return None if old is None or old.xapp_id in {p.xapp_id for p in self.proposals[agent]} else old
+
+    def contested(self, agent: int) -> bool:
+        """Há conflito direto, pela regra da Fase 1: mais de uma xApp e mais de um valor."""
+        old = self.opponent_in_force(agent)
+        members = self.proposals[agent] + ([old] if old is not None else [])
+        return len({p.xapp_id for p in members}) > 1 and len({p.value for p in members}) > 1
 
     # ------------------------------------------------------------------ observação
     def observe(self, agent: int) -> np.ndarray:
+        """O que o ator vê: no modo ``motor``, só o que o motor consegue montar."""
+        if self.config.motor:
+            return self.motor_obs(agent, self.proposals[agent])
+        return self._observe_full(agent)
+
+    def motor_obs(self, agent: int, proposals: List[Proposal]) -> np.ndarray:
+        return motor_observation(proposals, self.caps[agent] if self.in_force[agent] else None)
+
+    def _observe_full(self, agent: int) -> np.ndarray:
         other = 1 - agent
         obs = np.zeros(OBS_DIM, dtype=np.float32)
         obs[agent] = 1.0
@@ -146,7 +217,7 @@ class CalibratedSliceEnv:
 
     def global_state(self) -> np.ndarray:
         phase = 2 * np.pi * (self.t / self.config.steps_per_episode)
-        return np.concatenate([self.observe(a) for a in range(N_AGENTS)] +
+        return np.concatenate([self._observe_full(a) for a in range(N_AGENTS)] +
                               [np.array([np.sin(phase), np.cos(phase)], dtype=np.float32)])
 
     def _satisfaction(self, s: int, cap: float) -> float:
@@ -158,6 +229,7 @@ class CalibratedSliceEnv:
             self.rng = np.random.default_rng(seed)
         self.t = 0
         self.caps = [50.0, 50.0]
+        self.in_force = [None, None]
         self.demand = list(self._demand_profile(0))
         self._make_proposals()
         return [self.observe(a) for a in range(N_AGENTS)]
@@ -170,6 +242,7 @@ class CalibratedSliceEnv:
             mask = self.action_mask(s)
             if a < SLOTS and a < len(self.proposals[s]) and mask[a] > 0:
                 self.caps[s] = self.proposals[s][a].value
+                self.in_force[s] = self.proposals[s][a]
                 chosen.append(self.proposals[s][a])
             else:
                 chosen.append(None)

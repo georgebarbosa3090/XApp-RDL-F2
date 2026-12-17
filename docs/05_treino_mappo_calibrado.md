@@ -4,7 +4,7 @@ Este documento descreve como o modelo da RDL-N2 (família A: disputa direta de t
 
 **Em vigor:** o retreino de 2026-12-14, semente 101, checkpoint `experiments/training_20261214/mappo_seed101/actor_critic.pt` (sha256 `bbbef58d8b6337279663c45d6e70395aeae2ce1a6a78555354df841114fdd6cd`). É o modelo carregado nos braços N12 e N12G da campanha em malha fechada da Fase 1 (pré-registro 11).
 
-**Limite:** o ambiente é um substituto calibrado (`publication_eligible: false`). Ganho nele não é evidência de RAN. A evidência vem da malha fechada com ns-3 e da bancada NORI, na Fase 1.
+**Limite:** o ambiente é um substituto calibrado (`publication_eligible: false`). Ganho nele não é evidência de RAN, e hoje ele não chega ao uso real (§6). A evidência vem da malha fechada com ns-3 e da bancada NORI, na Fase 1.
 
 ## 1. Resultado em vigor (retreino de 2026-12-14)
 
@@ -113,3 +113,259 @@ A seleção pelo critério da §3 deu o mesmo resultado do retreino: 101 selecio
 Uma rodada anterior a essa, com a árvore com alterações e sem `set_determinism`, deu números diferentes para a mesma semente e foi descartada. Foi ela que motivou o determinismo da §4.
 
 Até 2026-12-15 este documento dizia "~15 min por semente" para o primeiro treino. Os manifestos registram de 158 a 283 s.
+
+## 6. Do treino ao uso: teto em vigor, ordem das candidatas e no-op (2026-12-16)
+
+**Em resumo.** O motor observava sempre um teto de PRB de 50 %. A correção não muda nenhuma das 101 decisões gravadas em que se conhece o teto em vigor. A medição mostrou dois problemas maiores: a escolha do modelo depende da ordem em que as propostas chegam, e o ganho da §1 não chega ao uso real. A §7 traz o retreino que trata dos dois.
+
+**O defeito corrigido.** `CARDLReasoning._observation` procurava o teto em vigor no SDL, que não o guarda. Agora ele vem da percepção da Fase 1 (`committed_action`, `cardl/engine.py`). Sem teto confirmado, o valor continua em 50 %, o ponto de partida do treino. A família C tinha o mesmo defeito em `env_handover_prb.py`, num caminho que só os testes usam; recebeu a mesma correção.
+
+**Efeito nas disputas gravadas.** São 239 disputas diretas de teto de PRB em 118 execuções da bancada NORI, refeitas com o modelo em uso (`bbbef58d…`):
+
+| Pergunta | Disputas | Resultado |
+| :-- | --: | :-- |
+| O teto em vigor muda a escolha? | 101 com teto conhecido | em nenhuma, nos 20 níveis de vazão testados (5 a 100 % da base) |
+| Que candidata o modelo escolhe? | 239 | a primeira da lista em 236 |
+| Inverter a ordem das candidatas muda a escolha? | 239 | em todas |
+| A escolha difere da que a RDL-N1 tomou? | 238 | em 103 |
+
+Descrição: saída de `experiments/closed_loop/efeito_teto_observado.py`, em `efeito_teto_observado.json`. Das 239 disputas, 238 foram decididas pela RDL-N1; a tabela diz o que o modelo escolheria. Nas 138 sem teto confirmado, as três últimas linhas supõem 100 %; trocar os 50 % do motor por 100 % mudaria 5 delas. A única decisão real do MAPPO (S8, semente 9604, com o modelo anterior) foi reproduzida com a mesma confiança, 0,98892, e também não muda com o teto certo.
+
+**Efeito no ambiente calibrado.** Episódios de teste da §1, modelo em uso:
+
+| O que o modelo recebe | Recompensa (maior é melhor) | SLA crítico violado | PRBs ativos |
+| :-- | --: | --: | --: |
+| Observação completa do treino | 69,10 | 1,9 % | 33,8 % |
+| Só o teto fixo em 50 % | 68,92 | 0,4 % | 35,4 % |
+| Só a outra fatia fixa | 63,13 | 0,6 % | 68,5 % |
+| Só a satisfação fixa em 1 | 62,73 | 4,4 % | 23,6 % |
+| Só o no-op proibido | 67,05 | 0,0 % | 38,6 % |
+| Como no motor, antes e depois da correção | 67,05 | 0,0 % | 38,6 % |
+| RDL-N1 | 67,05 | 0,0 % | 38,6 % |
+
+Descrição: cada linha muda só o que está indicado em relação à primeira. A penúltima junta todas as diferenças; ali, as 3.840 decisões são iguais antes e depois da correção. O ambiente é um substituto calibrado e não é evidência de RAN.
+
+**Os dois problemas do modelo em uso:**
+
+1. **Ordem das candidatas.** No treino, a primeira posição é sempre do RANSlicer e a segunda, da EnergySaver. No uso, a ordem é a do conflito. Os números acima indicam que o modelo aprendeu a posição, não o conteúdo da proposta.
+2. **No-op.** O ganho sobre a RDL-N1 vem de manter o teto atual. No motor, a máscara proíbe essa escolha, e as duas políticas ficam iguais no ambiente calibrado. Os campos fixos da observação (outra fatia e satisfação) também afastam o uso do treino.
+
+Enquanto esse modelo estiver em uso, uma decisão da família A tomada pelo MAPPO não deve ser lida como resultado do aprendizado. Nas execuções N12 da malha nativa guardadas na máquina do autor, o MAPPO não decidiu nenhum conflito. As campanhas que rodaram em outro servidor não foram conferidas aqui.
+
+## 7. Retreino nas condições do uso real (2026-12-16)
+
+**Em resumo.** O modelo novo não depende da ordem das candidatas e pode decidir manter o teto em vigor. No ambiente calibrado, ele supera a RDL-N1 quando há uma terceira xApp disputando o teto (68,04 contra 57,01) e empata com ela quando não há (67,64). Ele **não foi posto em uso**: `experiments/training/selection.json` continua apontando para o modelo da §1.
+
+**O que mudou.** Vale só para checkpoints marcados com `interface: motor-v2`; os antigos seguem como antes.
+
+- **Motor** (`CARDLReasoning._resolve_by_mappo_v2`): as candidatas entram numa ordem fixa, por prioridade, valor e nome. A ação em vigor deixa de ocupar uma posição e passa a ser o no-op, que mantém o teto e não envia controle.
+- **Ambiente** (`EnvConfig(motor=True)`, opção `--motor` do treino): a observação é montada pela mesma função que o motor usa. As propostas chegam em ordem aleatória. Sem disputa, a proposta é aplicada sem consultar o modelo, como faz a Fase 1.
+- **Propostas do ambiente:** em 20 % das janelas uma das duas xApps de sempre não propõe, e em 30 % aparece uma terceira, com teto de 10 a 100 % e prioridade 60, 75 ou 85. Esses valores são hipóteses do treino, não medidas.
+
+**Treino e seleção.** São 2.000 episódios por semente, em `experiments/training_20261216_motor/`. O critério é o da §3, sem alteração. O treino foi repetido e deu os mesmos três checkpoints, byte a byte.
+
+| Semente | SLA crítico violado na validação (limite 5 %) | Recompensa na validação | eMBB atendida | Resultado |
+| :-: | --: | --: | --: | :-- |
+| 101 | 3,2 % | 65,74 | 71,5 % | elegível |
+| 102 | 2,5 % | **68,11** | 98,6 % | **selecionada** (`7321ecd0…`) |
+| 103 | 2,3 % | 66,83 | 78,6 % | elegível |
+
+Descrição: saída de `select.py` em `experiments/training_20261216_motor/selection.json`.
+
+**Comparação nas condições do uso real.** Sementes de teste 9001–9020:
+
+| Política | Com a terceira xApp: recompensa | SLA crítico violado | PRBs ativos | Sem a terceira: recompensa | SLA crítico violado |
+| :-- | --: | --: | --: | --: | --: |
+| Modelo novo (102) | **68,04** | 2,8 % | 39,3 % | 67,64 | 1,8 % |
+| B2 (maior prioridade) | 62,92 | 9,1 % | 43,8 % | 65,17 | 9,7 % |
+| RDL-N1 | 57,01 | 1,0 % | 85,1 % | 67,64 | 1,8 % |
+| Modelo em uso (§1) | 56,23 | **37,3 %** | 45,4 % | 57,66 | **49,6 %** |
+
+Descrição: `uso_real` em `efeito_teto_observado.json`. As recompensas não se comparam com as da §1, porque o ambiente é outro. O modelo novo viola o SLA crítico um pouco mais que a RDL-N1 (2,8 % contra 1,0 %), dentro do limite de 5 %. A RDL-N1 perde recompensa porque mantém em vigor o teto alto da terceira xApp.
+
+**Nas 239 disputas gravadas no NORI:**
+
+| O que foi escolhido | RDL-N1 (gravado) | Modelo novo |
+| :-- | --: | --: |
+| A candidata de maior teto | 234 | 45 |
+| A candidata de maior prioridade | 80 | 205 |
+| Manter o teto em vigor | não se aplica | 6 |
+| Entregue à RDL-N1 por confiança baixa | não se aplica | 4 |
+
+Descrição: uma candidata pode ter o maior teto e a maior prioridade, por isso as linhas não somam 239. Inverter a ordem das candidatas não muda nenhuma escolha do modelo novo. Ele diverge da RDL-N1 em 185 de 238 disputas. São só 22 disputas diferentes, repetidas entre sementes. O registro não diz o que aconteceria na rede com a outra escolha.
+
+**Limites.**
+
+- O modelo aprendeu sobretudo a seguir a prioridade da xApp e a segurar o teto quando a proposta de maior prioridade não aparece. Isso é coerente com o ambiente, em que o RANSlicer tem o teto certo e a maior prioridade entre as duas xApps de sempre. Numa rede em que a prioridade não indique o teto certo, o resultado não se transfere.
+- A demanda, a satisfação e a outra fatia não chegam ao motor por fatia, e o modelo decide sem elas.
+- O ambiente não simula a histerese do Safety Guard nem o roteamento entre os níveis.
+- Nada aqui é evidência de RAN. Trocar o modelo em uso pede antes uma comparação com a RDL-N1 no RIC real, e os resultados N12 anteriores deixam de ser comparáveis nas disputas de PRB.
+
+**Primeiro teste no RIC real (2026-12-16).** No S8 do NORI v3.00, com quatro xApps e cinco sementes, o modelo novo decidiu 35 disputas de PRB, todas mantendo o teto em vigor. As escolhas foram as mesmas da RDL-N1, e a vazão empatou. Os dois mantiveram um teto de 79 %, que rendeu 224,6 Mb/s no total, contra 278,0 Mb/s medidos com 35 %. O modelo não vê essa perda, porque não recebe a vazão nem a satisfação por fatia. Plano, desvios e resultado: pré-registro 14 da Fase 1.
+
+## 8. Retreino com KPM por fatia (2026-12-16)
+
+**Em resumo.** O próximo modelo verá a vazão, a satisfação e a ocupação da cota de cada fatia, que faltavam no teste do S8 (§7). No ambiente simulado, o modelo novo (`60e5f053…`) superou a RDL-N1 com folga e a regra fixa por pouco. No RIC real, com quatro cargas do S8, **não superou a regra fixa pelo critério** e não foi posto em uso. O critério foi fixado antes do treino.
+
+**O que estava errado no ambiente das §1 e §7.** Cada fatia tinha um teto próprio, sem relação com o da outra. No RIC real há um teto por célula: a eMBB recebe `v` % dos PRBs e as demais fatias, `100 − v`. O ambiente não podia ensinar essa troca.
+
+**O que o modelo passa a ver.** O KPM que a Fase 1 já entrega ao raciocínio (`observe_kpm`), sem mudança na Fase 1. Para a eMBB e para as demais fatias juntas:
+
+| Entrada | O que diz | No S8 com teto de 79 % |
+| :-- | :-- | :-- |
+| Satisfação (vazão / oferta) | quanto falta atender | eMBB 49 %, URLLC 26 % |
+| Ocupação da cota | se o teto limita a fatia | eMBB 43 % (sobra), URLLC 85 % (cheia) |
+| Necessidade de PRB | quanto a fatia usaria para a oferta inteira | calculada da oferta e do uso de PRB |
+
+Descrição: valores medidos em `experiments/closed_loop/resposta_ao_teto.json`. Entram também o teto em vigor, o uso de PRB, o atraso e as propostas. Sem esse KPM, a decisão volta à RDL-N1, com o motivo registrado.
+
+**O ambiente novo** (`cardl/marl/env_celula.py`, opção `--celula`):
+
+- **Resposta da RAN:** a vazão da fatia é o menor valor entre a oferta, o que os UEs conseguem usar e a cota. Com os valores do S8, reproduz a menos de 2 % as vazões medidas com 35, 70, 79 e 80 %.
+- **Propostas:** são as classes reais das xApps da Fase 1 (RANSlicer, isac_radar, qSlice e eMBB throughput), em malha fechada. Os tetos e as prioridades delas são sorteados, exceto as prioridades da RANSlicer, para a prioridade não indicar a resposta certa.
+- **Carga:** sorteada por episódio, com faixas tiradas das execuções gravadas. Em 40 % das células só há eMBB, como no S5, no S11 e no S14; ali, reservar PRB é desperdício.
+- **Objetivo:** 60 % do peso na satisfação da outra fatia e 40 % na da eMBB, menos uma penalidade por troca de teto. O custo do CMDP é a violação evitável: a outra fatia ficar abaixo de 95 % do que a melhor opção disponível daria. O termo de energia saiu, porque o teto só divide os PRBs entre as fatias.
+
+**Uma referência a mais.** A `REGRA_KPM` é uma regra fixa que usa o mesmo KPM do modelo, sem aprendizado. Se o modelo não a superar, o ganho vem da informação, e não do aprendizado, e o certo é usar a regra.
+
+**Critério, fixado antes do treino** (`experiments/closed_loop/comparar_celula.py`):
+
+1. treino com as sementes 101, 102 e 103, 8.000 episódios cada; escolha pela regra da §3, com 100 episódios de validação (8001–8100);
+2. teste em 1.000 episódios nunca vistos (9201–10200): violação evitável de no máximo 5 %, e recompensa acima da RDL-N1 **e** da regra fixa, com o IC 95 % da diferença todo acima de zero;
+3. nas 70 disputas gravadas no S8 (pré-registro 14 da Fase 1), trocar os 79 % pelos 40 % da isac_radar em todas.
+
+Só com os três itens o modelo vai a um teste no RIC real, com pré-registro próprio. Reprovado, o resultado é registrado do mesmo jeito.
+
+```bash
+python -m cardl.marl.train --celula --seeds 101 102 103 --out experiments/training_celula
+python -m cardl.marl.select --training-dir experiments/training_celula --seeds 101 102 103 --out experiments/training_celula/selection.json
+python experiments/closed_loop/comparar_celula.py --selecao experiments/training_celula/selection.json --runs <execuções>/s8mappo_S8_* --out experiments/training_celula/comparacao.json
+```
+
+**Ensaio de 2026-12-16** (sementes de treino 1 e 2, 200 episódios separados para isso, 7001–7200). Serve para saber se o treino funciona; não conta para o critério.
+
+| Política | Recompensa | Violação evitável | Acerto nas disputas em que a escolha importa |
+| :-- | --: | --: | --: |
+| Modelo do ensaio (semente 1) | 28,85 | 2,2 % | 84,2 % |
+| Regra fixa com o mesmo KPM | 28,30 | 0,6 % | 95,4 % |
+| RDL-N1 | 28,06 | 10,9 % | 55,5 % |
+| B2 (maior prioridade) | 27,17 | 0,5 % | 47,5 % |
+| Melhor escolha possível em cada janela | 29,13 | 0,4 % | 100,0 % |
+
+Descrição: `experiments/training_celula/ensaio.json`. O acerto é medido em 3887 disputas, sobre os mesmos estados para todas as políticas.
+
+- O modelo ganhou 0,80 (IC 95 %: 0,35 a 1,23) sobre a RDL-N1 e 0,55 (IC 95 %: 0,14 a 0,98) sobre a regra fixa. Nas 70 disputas do S8, trocou 79 % por 40 % em todas.
+- **O resultado varia com a semente.** A semente 2 foi barrada na validação, com 8,0 % de violação (limite de 5 %); a semente 1 teve 3,6 %. O treino definitivo pode não ter nenhum modelo aprovado.
+- **O modelo acerta menos que a regra fixa em cada disputa, mas recebe mais recompensa no episódio.** As duas medidas são diferentes: o acerto olha só a janela seguinte, sobre estados da trajetória da RDL-N1.
+- **Ajustes feitos nos ensaios.** Com uma recompensa única para as duas células, o modelo empatava com a RDL-N1 e perdia da regra fixa. O treino passou a usar recompensa por célula, descontada do melhor resultado possível com aquela carga, e a aprender só onde havia escolha (`MappoConfig.per_agent`). As faixas de eficiência, de uso por UE e de atraso foram alargadas para cobrir o S12 e o NORI. As sementes 9001–9200 foram vistas no primeiro ensaio e por isso saíram do teste.
+
+**Resultado do treino definitivo (2026-12-16): aprovado para um teste no RIC real.** Treinado no commit `21b40a1`, sem ajuste depois do plano. Os quatro itens do critério passaram na única aplicação. As três sementes foram elegíveis, e a escolhida foi a 103 (`60e5f053…`).
+
+| Semente | Violação evitável na validação (limite 5 %) | Recompensa na validação | Resultado |
+| :-: | --: | --: | :-- |
+| 101 | 2,1 % | 29,07 | elegível |
+| 102 | 2,7 % | 29,12 | elegível |
+| 103 | 3,3 % | 29,18 | **selecionada** |
+
+Descrição: `experiments/training_celula/selection.json`.
+
+Teste nos 1.000 episódios inéditos (9201–10200):
+
+| Política | Recompensa | Violação evitável | Outra fatia atendida | eMBB atendida | Acerto nas disputas em que a escolha importa |
+| :-- | --: | --: | --: | --: | --: |
+| **Modelo (semente 103)** | 28,60 | 1,6 % | 92,1 % | 75,7 % | 77,4 % |
+| Regra fixa com o mesmo KPM | 28,43 | 0,9 % | 93,3 % | 74,1 % | 88,6 % |
+| RDL-N1 | 27,91 | 11,7 % | 87,4 % | 77,9 % | 49,4 % |
+| B2 (maior prioridade) | 27,52 | 0,6 % | 92,3 % | 72,0 % | 50,9 % |
+| Melhor escolha possível em cada janela | 28,99 | 1,0 % | 93,5 % | 76,1 % | 100,0 % |
+
+Descrição: `experiments/training_celula/comparacao.json`. O acerto usa os 200 primeiros episódios.
+
+- **Sobre a RDL-N1, o ganho é claro:** 0,69 (IC 95 %: 0,53 a 0,86). A violação evitável cai de 11,7 % para 1,6 %. A RDL-N1 atende um pouco mais a eMBB, às custas da outra fatia.
+- **Sobre a regra fixa, o ganho é pequeno:** 0,17 (IC 95 %: 0,01 a 0,33), ou 0,6 % da recompensa. O intervalo quase toca o zero. A regra viola menos e acerta mais em cada disputa. A maior parte do ganho sobre a RDL-N1 vem de enxergar o KPM por fatia, e não do aprendizado.
+- **No S8 gravado,** trocou 79 % por 40 % nas 70 disputas, com confiança mínima de 89,8 %. São 70 repetições do mesmo caso, já visto nos ensaios: confirmam que o modelo lê o KPM do RIC real, e não que generaliza.
+
+O modelo **não foi posto em uso**: `experiments/training/selection.json` não mudou. O teste no RIC real deve incluir a regra fixa como terceiro braço, além da RDL-N1 e do modelo.
+
+**Teste no RIC real.** A regra fixa entrou no motor (`CARDL_FAMILIA_A=regra`), com o mesmo roteador, o mesmo KPM e as mesmas reservas do modelo. É a mesma função do ambiente (`rule_choice`), e um teste confere que os dois fazem a mesma escolha. O padrão continua sendo o modelo. O desenho e o critério estão no pré-registro 15 da Fase 1.
+
+**Previsão para o S8** (`experiments/closed_loop/prever_s8.py`, com os parâmetros de fábrica das xApps e o roteador da RDL):
+
+| Carga | RDL-N1 (`B3`) | Regra fixa (`N12R`) | Modelo (`N12`) | Melhor possível |
+| :-- | --: | --: | --: | --: |
+| S8 | 0,34 (teto 81 %) | 0,48 (teto 40 %) | 0,48 (teto 40 %) | 0,49 (teto 40 %) |
+| S8B | 0,62 (teto 81 %) | 0,78 (teto 40 %) | 0,62 (teto 81 %) | 0,80 (teto 40 %) |
+| S8C | 0,99 (teto 65 %) | 0,99 (teto 65 %) | 0,99 (teto 65 %) | 1,00 (teto 80 %) |
+
+Descrição: satisfação ponderada e o teto que fica mais tempo em vigor, em `experiments/closed_loop/previsao_s8_tres_bracos.json`. S8: URLLC com 300 Mb/s; S8B: com 100 Mb/s; S8C: três UEs eMBB de 80 Mb/s e URLLC de 60 Mb/s.
+
+- Em 108 cargas do S8, a regra superou a RDL-N1 em 14 e o modelo em 11, sem perder em nenhuma. **O modelo não superou a regra em nenhuma carga** e perdeu em 3.
+- O modelo só troca o teto quando a URLLC está muito mal atendida. Com 26 % de atendimento (S8), troca; com 70 % (S8B), mantém o teto alto, embora baixar fosse melhor.
+- O ganho sobre a regra no teste de 1.000 episódios vem de cargas e propostas sorteadas, que o S8 não reproduz.
+
+A previsão da S8C usava a disposição original dos UEs, trocada antes das execuções (emendas 1 e 2 do pré-registro 15).
+
+**Resultado no RIC real (2026-12-17): o critério aponta a regra fixa no lugar do modelo.** Foram 60 execuções válidas, com as sementes 17901 a 17905:
+
+| Carga | RDL-N1 | Regra fixa | Modelo |
+| :-- | --: | --: | --: |
+| S8 | 0,35 | 0,48 | 0,48 |
+| S8B | 0,67 | 0,79 | 0,67 |
+| S8C | 0,95 | 0,97 | 0,97 |
+| S8D | 0,50 | 0,55 | 0,62 |
+
+Descrição: satisfação ponderada média, de `experiments/s8_tres_bracos/resultado.json` da Fase 1. S8C: todos os UEs no mesmo feixe; S8D: três UEs eMBB em direções diferentes.
+
+- **S8B:** o modelo manteve 79 % e perdeu da regra, como previsto.
+- **S8D:** o modelo teve a melhor média, mas sem o mesmo sinal nas cinco sementes, o que o critério exige. Em duas sementes, a regra manteve 90 % com a URLLC mal atendida, e o modelo baixou para 40 %.
+- **Decisão do autor (2026-12-17):** a regra fixa entra em uso no lugar do modelo antigo (`bbbef58d…`), pelo valor `rdl.familiaA: regra` do Helm da Fase 1. No mesmo dia, foi trocada pela versão com medidas (§9). Os trechos das §1 a §7 que falam em "modelo em uso" descrevem a situação até essa data.
+- **O ambiente de treino não tem feixes.** A regra também não os considera. Um próximo ambiente deveria incluir esse efeito.
+
+**Limites.**
+
+- O ambiente é um modelo simples da célula, não a RAN: sem interferência entre células, sem mobilidade e sem a histerese do Safety Guard.
+- A oferta por UE vem do arquivo do cenário. Numa rede real, teria de ser estimada.
+- A ocupação da cota supõe a mesma eficiência de rádio nas duas fatias, como fazem as xApps da Fase 1.
+
+## 9. Regra fixa com as vazões já medidas (2026-12-17)
+
+**Em resumo.** A regra da §8 erra quando as fatias têm eficiências de rádio diferentes, como na S8D. A versão nova, `CARDL_FAMILIA_A=regra_medida`, usa o que cada fatia já recebeu com outros tetos. Nas execuções gravadas ela corrige o erro, e no ambiente de treino empata com a anterior. No RIC real, foi melhor na S8D e na S8E, sem piorar outra carga. **Em uso desde 2026-12-17, por decisão do autor** (`rdl.familiaA: regra_medida` no Helm da Fase 1). Nesta seção, "regra atual" é a da §8.
+
+**O defeito.** Na S8D, semente 17902, a URLLC tinha 10 % dos PRBs e recebia 18 Mb/s dos 60 oferecidos. A regra divide a vazão da célula pelo uso de PRB e espera cerca de 25 Mb/s dessa cota. Como 18 é menos de 80 % disso, conclui que a fatia tem folga e que mais PRBs não ajudariam, e mantém 90 %. A média da célula não serve aqui: no NORI, cada direção de UE é um feixe, e os feixes dividem o tempo. Três segundos antes, com 65 % dos PRBs, a mesma fatia tinha recebido 44 Mb/s.
+
+**A correção** (`CapHistory` e `rule_choice`, em `cardl/marl/env_celula.py`):
+
+- a cada janela, o motor guarda a vazão da eMBB e a das demais fatias com o teto em vigor;
+- entre dois tetos já medidos, a estimativa é a reta entre as medidas;
+- fora da faixa medida, continua a conta de cota × eficiência, limitada pela medida mais próxima: com mais cota uma fatia não recebe menos;
+- uma medida vale por 30 s e só para os mesmos UEs com a mesma oferta. Janela medida com um teto diferente do confirmado não entra.
+
+A `regra` não mudou. O registro da decisão traz `REGRA_MEDIDA` como origem, para não misturar as duas.
+
+**Nas execuções gravadas.** As 60 execuções do pré-registro 15 foram refeitas no motor, janela a janela. As 69 disputas que a regra decidiu saíram iguais às gravadas, o que confirma a reconstrução.
+
+| Carga | Disputas na RDL-N2 | Com todas as opções medidas | `regra` fica com a melhor | `regra_medida` fica com a melhor |
+| :-- | --: | --: | --: | --: |
+| S8 | 10 | 10 | 10 | 10 |
+| S8B | 40 | 40 | 40 | 40 |
+| S8C | 70 | 70 | 65 | 70 |
+| S8D | 35 | 21 | 3 | 19 |
+
+Descrição: disputas dos braços da regra e do modelo, em `experiments/closed_loop/reavaliacao_regra_s8.json`. A nota de cada opção é a satisfação ponderada média medida com aquele teto, na mesma carga e semente. "Fica com a melhor" aceita diferença de até 0,02.
+
+- **S8D, sementes 17902, 17904 e 17905:** em t = 6 s, a regra mantém 90 % e a versão nova passa a 40 %. As notas medidas são 0,41, 0,40 e 0,47 com 90 %, e 0,57, 0,61 e 0,62 com 40 %.
+- **Os 2 erros que restam** são em t = 36 s, nas sementes 17902 e 17904, quando a medida de 35 % já venceu. Com a versão nova em uso, a troca teria sido feita em t = 6 s.
+- **S8D, semente 17901:** a versão nova trocaria 73 % por 40 % em t = 6 s. O teto de 40 % nunca foi medido nessa semente, então o efeito é desconhecido. Com 35 % a nota foi 0,81, igual à de 80 %, o teto a que a regra chegou depois.
+
+**No ambiente de treino**, em 1.000 episódios (10201 a 11200), as duas regras empatam: diferença de 0,01 na recompensa (IC 95 %: −0,04 a 0,07). A violação evitável foi de 0,6 % contra 0,9 %, e a versão nova troca de teto um pouco mais (0,143 contra 0,129 por janela).
+
+```bash
+python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_* --episodios 1000 --out experiments/closed_loop/reavaliacao_regra_s8.json
+```
+
+**Limites.**
+
+- O defeito foi visto nestas mesmas execuções. O resultado mostra que a correção faz o que deveria, mas não a aprova. O teste no RIC real, com sementes novas, uma carga nova (S8E) e critério fixado antes, é o pré-registro 16 da Fase 1, braço `N12RM`. Rodou em 2026-12-17: a regra com medidas foi melhor na S8D (+0,12) e na S8E (+0,09) e não piorou nenhuma carga. O critério propôs a troca, e o autor a adotou no mesmo dia. O ganho vai para a URLLC; a eMBB perdeu de 36 a 38 % nessas duas cargas. Uma das 50 execuções foi repetida fora do previsto, com registro.
+- A rede não foi simulada de novo. Depois da primeira escolha diferente, as propostas das xApps também mudariam.
+- Se um teto parecido nunca esteve em vigor, não há medida, e vale a conta antiga.
+- Estes cálculos e a suíte de testes (93 testes) usaram o armazenamento em memória do `ricsdl`, e não o DBaaS do cluster.

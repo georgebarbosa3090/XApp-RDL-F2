@@ -54,12 +54,16 @@ def b3_hrdl(env: CalibratedSliceEnv) -> List[int]:
         if not valid:
             out.append(SLOTS)
             continue
-        if len(valid) == 1:
+        old = env.opponent_in_force(a) if env.config.motor else None
+        if len(valid) + (old is not None) == 1:
             out.append(valid[0])
             continue
         actions = [XAppAction(xapp_id=env.proposals[a][k].xapp_id, node_id=f"slice_{a}", parameter="PRB_QUOTA",
                               value=float(env.proposals[a][k].value), priority=int(env.proposals[a][k].priority),
                               action_id=str(k)) for k in valid]
+        if old is not None:
+            actions.insert(0, XAppAction(xapp_id=old.xapp_id, node_id=f"slice_{a}", parameter="PRB_QUOTA",
+                                         value=float(old.value), priority=int(old.priority), action_id=str(SLOTS)))
         resolution = reasoning.resolve(ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, actions))
         out.append(int(resolution.winning_actions[0].action_id) if resolution.winning_actions else SLOTS)
     return out

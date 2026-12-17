@@ -35,7 +35,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cardl.families import classify_params, involves_test_xapp, xapp_of_action_id  # noqa: E402
 
-PARAM_RE = re.compile(r"-g\d+-([A-Z_]+)-\d")
+PARAM_RE = re.compile(r"-g\d+-([A-Z][A-Z0-9_]*)-\d")      # A3_OFFSET tem dígito
 UE_KEYS = ("ue", "cell_id", "connected", "thp_mbps", "delay_ms", "sinr_db", "rsrp_dbm")
 
 
@@ -65,7 +65,9 @@ def _resolutions(window: Dict[str, Any]) -> List[Dict[str, Any]]:
                     "family": classify_params(r.get("conflict_type", ""), params, xapps),
                     "test_xapp": involves_test_xapp(xapps),
                     "strategy": r.get("strategy"), "involved": r.get("involved"), "winners": r.get("winners"),
-                    **{k: r.get(k) for k in ("level", "complexity", "route_reason", "source", "fallback_reason")
+                    **{k: r.get(k) for k in ("level", "complexity", "route_reason", "source", "fallback_reason",
+                                             "kg_recent_conflicts", "propensity", "family_action",
+                                             "action_probabilities", "explore_sides", "n1_action", "side_in_force")
                        if k in r}})
     return out
 
@@ -81,6 +83,15 @@ def read_run(run: Path):
             elif j.get("type") == "window":
                 windows[round(float(j["t"]), 1)] = j
     return manifest, header or {}, windows
+
+
+def propensity_of(window: Dict[str, Any], action_id: str) -> Optional[float]:
+    """Probabilidade com que a exploração (N12X) deixou passar a decisão que contém a ação; ``None`` sem sorteio."""
+    p = None
+    for r in (window.get("decision") or {}).get("resolutions") or []:
+        if r.get("propensity") and action_id in (r.get("winners") or []):
+            p = (p or 1.0) * float(r["propensity"])
+    return p
 
 
 def handover_events(run_id: str, header: Dict, windows: Dict[float, Dict]) -> Iterable[Dict[str, Any]]:
@@ -111,7 +122,8 @@ def handover_events(run_id: str, header: Dict, windows: Dict[float, Dict]) -> It
             yield {"run_id": run_id, "t": t, "ue": ue, "xapp_id": a.get("xapp_id"), "src_cell": src, "dst_cell": dst,
                    "rsrp_gap_db": gap, "sinr_db": u.get("sinr_db"),
                    "load_dst": dst_cell.get("prb_util") if dst_cell else None,
-                   "sat_before": mean_sat(ue, t - 1.0, t), "sat_after": mean_sat(ue, t + 0.2, t + 1.2), "lost": lost}
+                   "sat_before": mean_sat(ue, t - 1.0, t), "sat_after": mean_sat(ue, t + 0.2, t + 1.2), "lost": lost,
+                   "propensity": propensity_of(windows[t], a.get("id"))}
 
 
 def _with_qp(proposals: List[Dict[str, Any]], run_id: str, qp_notes: Dict) -> List[Dict[str, Any]]:

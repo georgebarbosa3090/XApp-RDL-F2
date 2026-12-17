@@ -13,7 +13,7 @@ from tests.sdl_real import novo_sdl, registrar
 from cardl.engine import CARDLReasoning, build_cardl_xapp
 from cardl.marl.baselines import BASELINES
 from cardl.marl.calibration import EXPECTED_SHA256, load_curve
-from cardl.marl.env import ACTION_DIM, SLOTS, CalibratedSliceEnv, EnvConfig
+from cardl.marl.env import ACTION_DIM, MOTOR_V2, SLOTS, CalibratedSliceEnv, EnvConfig, canonical_order
 from cardl.marl.mappo import MAPPO, MappoConfig
 
 
@@ -189,3 +189,90 @@ def test_reserve_gate_latency_within_budget(checkpoint):
         if rec.source == "MAPPO":
             assert rec.latency_ms is not None and rec.latency_ms <= engine.time_budget_ms
     assert set(sources) <= {"MAPPO", "H_RDL"}
+
+
+# --- checkpoints MOTOR_V2: manter o teto, ordem das candidatas e mesma observação no treino e no uso (docs/05 §7) ---
+
+class FixedPolicy:
+    """Prefere sempre a mesma ação, se a máscara deixar; guarda a última observação e a máscara."""
+    interface = MOTOR_V2
+
+    def __init__(self, action):
+        self.action = action
+
+    def probabilities(self, obs, mask):
+        self.obs, self.mask = obs, mask.copy()
+        p = np.zeros(ACTION_DIM, dtype=np.float32)
+        p[self.action if mask[self.action] > 0 else int(np.argmax(mask))] = 1.0
+        return p
+
+
+def _prb(xapp, value, priority):
+    return XAppAction(xapp_id=xapp, node_id="gnb_0", parameter="PRB_QUOTA", value=float(value), priority=priority)
+
+
+def test_v2_keeps_the_cap_in_force_without_a_new_control():
+    """Com a RDLxApp real: a RDL-N2 decide manter o teto e nenhum controle sai."""
+    from src.rdl_xapp import RDLxApp
+    from cardl.engine import install_reasoning
+    app = RDLxApp(serve_http=False)
+    engine = CARDLReasoning(app.memory, inter_cell_rules=app.inter_cell_rules, time_budget_ms=10_000)
+    engine.policy = FixedPolicy(SLOTS)
+    install_reasoning(app, engine)
+    sent = []                                                     # sem RMR no teste: só o envio é substituído
+    app.dispatcher.dispatch_control = lambda d, decision_latency_ms=None: sent.append(d.selected_actions[0]) or "req"
+    first = [_prb("ranslicer", 40, 90), _prb("energysaver", 20, 65)]
+    app.process_actions(first)
+    assert engine.policy.mask[SLOTS] == 0 and sent == [first[0]]  # nada em vigor: tem de escolher uma proposta
+    app.perception.commit_actions([first[0]])
+    app.refinement.last_control_time.clear()                      # fora da histerese: o que se testa é a decisão
+    app.process_actions([_prb("energysaver", 20, 65), _prb("isac_radar", 60, 85)])
+    assert engine.last_decision.source == "MAPPO" and engine.last_decision.action == SLOTS
+    assert sent == [first[0]]
+    assert list(engine.policy.mask) == [1, 1, 0, 1]               # a ação em vigor não ocupa posição: é o no-op
+
+
+def test_v2_decision_does_not_depend_on_the_order_of_arrival():
+    from itertools import permutations
+    engine = CARDLReasoning(novo_sdl(), time_budget_ms=10_000)
+    agent = MAPPO(MappoConfig(), seed=4)
+    agent.interface, engine.policy, engine.min_confidence = MOTOR_V2, agent, 0.0
+    actions = [_prb("ranslicer", 31, 75), _prb("isac_radar", 40, 85), _prb("embb_throughput", 80, 60)]
+    winners = {engine.resolve(ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, list(p))).winning_actions[0].xapp_id
+               for p in permutations(actions)}
+    assert len(winners) == 1 and engine.last_decision.source == "MAPPO"
+
+
+def test_training_and_engine_build_the_same_observation():
+    """O que o ambiente mostra ao ator é o que o motor monta para as mesmas propostas e o mesmo teto."""
+    env = CalibratedSliceEnv(EnvConfig(motor=True), seed=5)
+    env.reset(seed=5)
+    assert env.action_mask(0)[SLOTS] == 0                         # sem teto confirmado, não há o que manter
+    sizes = set()
+    for _ in range(60):
+        env.step([0, 0])
+        for agent in range(2):
+            props = env.proposals[agent]
+            sizes.add(len(props))
+            order = canonical_order(props)
+            engine = CARDLReasoning.__new__(CARDLReasoning)
+            engine.policy, engine.min_confidence = FixedPolicy(0), 0.5
+            cap = _prb("outra", env.caps[agent], 50)
+            engine.committed_lookup = lambda node, target, cap=cap: cap
+            engine._resolve_by_mappo_v2(ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, [
+                _prb(p.xapp_id, p.value, p.priority) for p in props]))
+            env.proposals[agent] = [props[i] for i in order]
+            assert np.array_equal(engine.policy.obs, env.observe(agent))
+            # o no-op só existe onde há conflito; sem disputa, a Fase 1 aplica a proposta sem chamar o raciocínio
+            assert env.action_mask(agent)[SLOTS] == env.contested(agent)
+            assert env.contested(agent) or env.action_mask(agent).sum() == 1
+            assert all(p.value <= 100 for p in props)             # o Safety Guard barra o Rogue antes do raciocínio
+    assert sizes == {1, 2, 3}
+
+
+def test_old_checkpoints_keep_the_old_interface(checkpoint, tmp_path):
+    assert MAPPO.load(checkpoint[0]).interface is None
+    agent = MAPPO(MappoConfig(), seed=0)
+    agent.interface = MOTOR_V2
+    agent.save(str(tmp_path / "v2.pt"), {"seed": 0})
+    assert MAPPO.load(str(tmp_path / "v2.pt")).interface == MOTOR_V2

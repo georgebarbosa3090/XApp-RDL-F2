@@ -94,6 +94,7 @@ flowchart LR
 | `cardl/engine.py` | `CARDLReasoning` (subclasse do `Reasoning` da Fase 1): checagem de escopo, inferência do MAPPO, reserva com motivo, A1 20002; `build_cardl_xapp()` monta a `RDLxApp` com esse raciocínio |
 | `cardl/families.py` | classificação dos conflitos em famílias (§6) e registro de políticas por família |
 | `cardl/marl/env.py` | ambiente calibrado da família A (§4) |
+| `cardl/marl/env_celula.py` | ambiente do próximo retreino: um teto por célula e KPM por fatia, checkpoints `celula-v3` ([docs/05](05_treino_mappo_calibrado.md) §8) |
 | `cardl/marl/calibration.py` | curva teto de PRB → vazão medida no NORI (`cardl/calibration/slice_cap_curve_v5.json`, sha256 conferido ao carregar) |
 | `cardl/marl/mappo.py` | MAPPO com crítico centralizado, mascaramento e multiplicador de Lagrange (§5) |
 | `cardl/marl/baselines.py` | B0, B1, B2 e B3 no mesmo ambiente; B3 é o `Reasoning` real da Fase 1 |
@@ -115,12 +116,14 @@ Na RDL-N2, o conflito volta à RDL-N1 (`CARDLReasoning`) quando:
 - o conflito está fora do escopo de qualquer política carregada (hoje, tudo o que não é disputa direta de teto de PRB);
 - a probabilidade da ação escolhida fica abaixo da confiança mínima (0,5);
 - a inferência passa do orçamento de tempo (20 ms);
-- o MAPPO escolhe o no-op ou uma proposta que não está entre as candidatas;
+- o MAPPO escolhe uma posição sem candidata. No modelo em uso, o no-op é proibido no motor; nos checkpoints `motor-v2`, ele mantém o teto em vigor ([docs/05](05_treino_mappo_calibrado.md) §7);
 - a política A1 20002 desliga o MARL.
+
+Com `CARDL_FAMILIA_A=regra`, uma regra fixa sobre o KPM por fatia decide no lugar do modelo da família A, com o mesmo roteamento ([docs/05](05_treino_mappo_calibrado.md) §8). Com `CARDL_FAMILIA_A=regra_medida`, a mesma regra usa também as vazões já medidas com outros tetos ([docs/05](05_treino_mappo_calibrado.md) §9). É o que a implantação da Fase 1 usa desde 2026-12-17, depois de vencer a `regra` no RIC real. Sem a variável, o motor usa o modelo.
 
 ## 4. Formulação: o CMDP da família A
 
-O único modelo treinado e em uso é o da família A: disputa direta pelo teto de PRB de uma fatia no mesmo gNB. O ambiente (`cardl/marl/env.py`) é um processo de decisão de Markov com restrição (CMDP) e dois agentes.
+O único modelo selecionado em `experiments/training/selection.json` é o da família A; desde 2026-12-17 a implantação usa a regra fixa no lugar dele. Ele trata a disputa direta pelo teto de PRB de uma fatia no mesmo gNB. O ambiente (`cardl/marl/env.py`) é um processo de decisão de Markov com restrição (CMDP) e dois agentes.
 
 | Elemento | Definição no código |
 | :-- | :-- |

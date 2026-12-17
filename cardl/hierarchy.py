@@ -19,7 +19,7 @@ O roteador grava esse instante no nó do conflito (atributo ``t_route``) e só c
 por ele, porque o ``detected_at`` da Fase 1 é tempo de parede.
 
 Cada decisão deixa um traço (``trace_last()``): nível, C(c, s), conflitos recentes no grafo, motivo do
-roteamento, família do conflito (``cardl/families.py``), origem da decisão (MAPPO ou RDL-N1) e, na reserva,
+roteamento, família do conflito (``cardl/families.py``), origem da decisão (MAPPO, regra fixa ou RDL-N1) e, na reserva,
 o motivo.
 """
 
@@ -31,7 +31,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 from src.conflict_types import ConflictEvent, ResolutionAction
 from src.core.reasoning import Reasoning
 
-from cardl.engine import CARDLReasoning, DecisionRecord, install_reasoning, selected_checkpoint
+from cardl.engine import RULES, CARDLReasoning, DecisionRecord, install_reasoning, selected_checkpoint
 from cardl.families import classify
 
 LOW, HIGH = "N1", "N2"
@@ -57,7 +57,11 @@ class HierarchicalReasoning(CARDLReasoning):
             return 0
         own = f"conflict:{conflict.conflict_id}"
         found = set()
+        recent = getattr(kg, "routed_conflicts", None)      # índice da F1 (docs/11, etapa 1); sem ele, a busca completa
         for node, parameter in {(a.node_id, a.parameter) for a in conflict.involved_xapps}:
+            if recent is not None:
+                found.update(c for c in recent(node, parameter, now - self.kg_lookback_s, now) if c != own)
+                continue
             try:
                 ids = kg.conflicts_on(node, parameter)
             except Exception:
@@ -102,7 +106,7 @@ class HierarchicalReasoning(CARDLReasoning):
             resolution = CARDLReasoning.resolve(self, conflict)
         record = self.last_decision
         self._last_trace = {**info, "source": record.source if record else "H_RDL",
-                            "fallback_reason": record.reason if record and level == HIGH and record.source != "MAPPO" else "",
+                            "fallback_reason": record.reason if record and level == HIGH and record.source not in ("MAPPO", *RULES.values()) else "",
                             "confidence": record.confidence if record else None,
                             "mappo_latency_ms": record.latency_ms if record else None}
         if record is not None and record.policy_sha256:
@@ -110,6 +114,7 @@ class HierarchicalReasoning(CARDLReasoning):
         if record is not None and record.source.startswith("EXPLORACAO"):
             self._last_trace.update(family_action=record.action, propensity=record.confidence,
                                     action_probabilities=record.probabilities, explore_sides=record.sides,
+                                    n1_action=record.n1_action, side_in_force=record.side_in_force,
                                     fallback_reason="")
         return resolution
 
@@ -122,6 +127,8 @@ def attach_hierarchical(app: Any, clock: Optional[Callable[[], float]] = None) -
     """Troca o raciocínio de uma ``RDLxApp`` da Fase 1 pelo hierárquico (N1 + N2) e liga a política A1 20002.
 
     Parâmetros por ambiente: ``CARDL_SELECTION`` ou ``CARDL_CHECKPOINT``/``CARDL_CHECKPOINT_SHA256`` (modelo),
+    ``CARDL_FAMILIA_A`` (``modelo``, o padrão; ``regra``: regra fixa sobre o KPM por fatia no lugar do modelo;
+    ``regra_medida``: a mesma regra com as vazões já medidas em outros tetos),
     ``CARDL_MIN_CONFIDENCE``, ``CARDL_TIME_BUDGET_MS``, ``RDL_COMPLEXITY_THRESHOLD`` (1,8),
     ``RDL_KG_RECENT_THRESHOLD`` (1) e ``RDL_KG_LOOKBACK_S`` (5).
     """
@@ -136,6 +143,7 @@ def attach_hierarchical(app: Any, clock: Optional[Callable[[], float]] = None) -
         min_confidence=float(os.getenv("CARDL_MIN_CONFIDENCE", "0.5")),
         time_budget_ms=float(os.getenv("CARDL_TIME_BUDGET_MS", "20")),
     )
+    reasoning.use_family_a(os.getenv("CARDL_FAMILIA_A") or "modelo")
     # Políticas das famílias B, D, E e M (docs/07 §8): CARDL_FAMILIES_SELECTION ou o arquivo padrão do repositório;
     # "off" desliga. Sem arquivo, as famílias ficam com a RDL-N1, como antes.
     families = os.getenv("CARDL_FAMILIES_SELECTION")

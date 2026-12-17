@@ -20,6 +20,11 @@ outras famílias podem ter política registrada em ``self.families`` (``FamilyRe
 que ações manter. Sem política registrada para a família do conflito, a reserva e o motivo são os de antes.
 Segurar todas as ações volta à RDL-N1, porque a Fase 1 trata uma resolução vazia como rejeição do Safety Guard.
 
+Família A sem modelo: com ``CARDL_FAMILIA_A=regra``, uma regra fixa sobre o mesmo KPM por fatia decide no lugar do
+MAPPO, no mesmo escopo e com as mesmas opções (docs/05 §8). É o braço de comparação do teste no RIC real: mede quanto
+do resultado vem da informação e quanto do aprendizado. Com ``CARDL_FAMILIA_A=regra_medida``, a mesma regra usa também as
+vazões que cada fatia já teve com outros tetos na mesma carga (``CapHistory``; docs/05 §9).
+
 Cada decisão registra a origem, a família e, na reserva, o motivo (``last_decision``).
 """
 
@@ -31,16 +36,25 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
-from src.conflict_types import ConflictEvent, ResolutionAction, ResolutionStrategy, XAppAction
+from src.conflict_types import ConflictEvent, ResolutionAction, ResolutionStrategy, XAppAction, target_parameter
 from src.core.reasoning import Reasoning
 
-from cardl.families import A, HOLD_ACTIONS, FamilyRegistry, classify, involves_test_xapp
-from cardl.marl.env import ACTION_DIM, OBS_DIM, SLOT_FEATURES, SLOTS
+from cardl.families import (A, HOLD_ACTIONS, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH, FamilyRegistry, classify,
+                            involves_test_xapp)
+from cardl.marl.env import (ACTION_DIM, MOTOR_V2, OBS_DIM, SLOT_FEATURES, SLOTS, canonical_order,
+                            motor_observation)
+from cardl.marl.env_celula import CELULA_V3, CapHistory, cell_observation, rule_choice, slice_kpm
+from cardl.marl.env_familias import gnb_of
+
+
+REGRA_KPM, REGRA_MEDIDA = "REGRA_KPM", "REGRA_MEDIDA"
+RULES = {"regra": REGRA_KPM, "regra_medida": REGRA_MEDIDA}      # regra fixa da família A -> origem no registro
+FAMILY_A_DECIDERS = ("modelo", *RULES)
 
 
 @dataclass
 class DecisionRecord:
-    source: str                      # "MAPPO" ou "H_RDL"
+    source: str                      # "MAPPO", REGRA_KPM ou REGRA_MEDIDA (regras da família A) ou "H_RDL"
     reason: str = ""
     confidence: Optional[float] = None
     latency_ms: Optional[float] = None
@@ -50,6 +64,8 @@ class DecisionRecord:
     policy_sha256: Optional[str] = None   # checkpoint da política da família que decidiu
     action: Optional[int] = None          # ação escolhida (HOLD_ACTIONS) pela política da família
     sides: List[List[str]] = field(default_factory=list)   # exploração: ids das candidatas de cada lado
+    n1_action: Optional[int] = None       # exploração: o que a RDL-N1 faria (None: não é uma das ações)
+    side_in_force: Optional[int] = None   # exploração: lado que já estava em vigor
 
 
 class CARDLReasoning(Reasoning):
@@ -62,7 +78,10 @@ class CARDLReasoning(Reasoning):
         self.time_budget_ms = float(time_budget_ms)
         self.base_throughput_mbps = float(base_throughput_mbps)
         self.marl_enabled = True
+        self.family_a = "modelo"              # quem decide a família A: ``use_family_a``
+        self.cap_history: Optional[CapHistory] = None      # só com ``regra_medida``
         self.policy = None
+        self.committed_lookup = None          # (nó, alvo) -> ação em vigor na RAN; posto por ``install_reasoning``
         self.policy_sha256: Optional[str] = None
         self.last_decision: Optional[DecisionRecord] = None
         # Grafo de conhecimento da Fase 1 (o mesmo da RDLxApp); fornece o contexto de cada decisão
@@ -78,11 +97,36 @@ class CARDLReasoning(Reasoning):
         if checkpoint_path:
             self.load_policy(checkpoint_path, expected_sha256)
 
+    def use_family_a(self, decider: str) -> None:
+        """Quem decide a disputa de teto de PRB: ``modelo`` (checkpoint), ``regra`` (fixa, sobre o KPM por fatia) ou
+        ``regra_medida`` (a mesma, com as vazões já medidas em outros tetos)."""
+        if decider not in FAMILY_A_DECIDERS:
+            raise ValueError(f"CARDL_FAMILIA_A={decider!r}: use {' ou '.join(FAMILY_A_DECIDERS)}")
+        self.family_a = decider
+        self.cap_history = CapHistory() if decider == "regra_medida" else None
+
     def observe_kpm(self, kpm: Dict[str, Any], offered: Optional[Dict[str, float]] = None) -> None:
         """KPM da janela entregue pelo orquestrador da malha fechada antes da decisão da janela."""
         self.closed_loop_kpm = kpm
         if offered:
             self.closed_loop_offered = dict(offered)
+        if getattr(self, "cap_history", None) is not None:
+            self._record_caps()
+
+    def _record_caps(self) -> None:
+        """Guarda o que cada fatia recebeu na janela com o teto em vigor. Janela sem teto confirmado, sem KPM por fatia ou
+        medida com outro teto não entra."""
+        for cell in self.closed_loop_kpm.get("cells") or []:
+            gnb = int(cell["gnb"])
+            committed, quota = self.committed_action(f"gnb_{gnb}", "PRB_QUOTA"), cell.get("prb_quota")
+            cap = None if committed is None else float(committed.value)
+            if cap is None or (quota is not None and abs(float(quota) - cap) > 0.5):
+                continue
+            try:
+                s = slice_kpm(self.closed_loop_kpm, self.closed_loop_offered, gnb)
+            except RuntimeError:
+                continue
+            self.cap_history.record(gnb, float(self.closed_loop_kpm["t"]), cap, s)
 
     def load_family_policies(self, selection_path: str) -> Dict[str, Any]:
         """Registra as políticas selecionadas das famílias (``cardl/marl/train_familias.py``), conferindo o sha256
@@ -90,7 +134,7 @@ class CARDLReasoning(Reasoning):
         import json
         from pathlib import Path
         from cardl.families import FamilyPolicy
-        from cardl.marl.env_familias import make_observe, mask_actions, order_actions
+        from cardl.marl.env_familias import OBS_DIM as OBS_DIM_FAMILIAS, make_observe, mask_actions, order_actions
         from cardl.marl.mappo import MAPPO, Dims
         sel_path = Path(selection_path)
         data = json.loads(sel_path.read_text(encoding="utf-8"))
@@ -112,7 +156,8 @@ class CARDLReasoning(Reasoning):
             model.probabilities(np.zeros(dims.obs, dtype=np.float32), np.ones(dims.actions, dtype=np.float32))
             self.families.register(FamilyPolicy(family=fam, model=model, sha256=digest,
                                                 observe=make_observe(fam, dims.obs),
-                                                max_candidates=2, order=order_actions, mask=mask_actions))
+                                                max_candidates=2, order=order_actions, mask=mask_actions,
+                                                sides=dims.obs == OBS_DIM_FAMILIAS))
             info["families"][fam] = {"seed": chosen["seed"], "sha256": digest}
         self.families_info = info
         return info
@@ -127,7 +172,7 @@ class CARDLReasoning(Reasoning):
         self.policy_sha256 = digest
         # Aquecimento: a primeira inferência do PyTorch é bem mais lenta e estouraria o orçamento
         mask = np.ones(ACTION_DIM, dtype=np.float32)
-        self.policy.probabilities(np.zeros(OBS_DIM, dtype=np.float32), mask)
+        self.policy.probabilities(np.zeros(self.policy.dims.obs, dtype=np.float32), mask)
 
     def apply_model_policy(self, policy: Dict[str, Any]) -> None:
         """Política A1 20002 (CARDL_Model_Policy): liga/desliga o MARL e ajusta a confiança mínima."""
@@ -162,9 +207,33 @@ class CARDLReasoning(Reasoning):
         candidatas do mesmo (parâmetro, xApp) (``candidate_sides``). A probabilidade da ação tomada vai ao registro
         (``propensity``), com os lados (``sides``), para o treino corrigir o viés da coleta. Quando a RDL-N1 mantém
         só parte de um lado, a escolha dela não é uma das ações e o sorteio é uniforme. Só para coleta de dados,
-        nunca para avaliação."""
+        nunca para avaliação.
+
+        Quando um lado inteiro já está em vigor (a margem A3 aplicada antes, contra um handover novo), segurá-lo não
+        muda a rede: restam dois resultados, deixar passar ou segurar o lado novo. O sorteio é só entre eles, e
+        ``epsilon`` (no máximo 0,5) é a probabilidade de sair da escolha da RDL-N1 (docs/07 §12)."""
         self.explore_epsilon = float(epsilon)
         self.explore_rng = np.random.default_rng(seed)
+
+    def committed_action(self, node_id: str, target: str) -> Optional[XAppAction]:
+        """Ação em vigor no alvo (``target_parameter``), ou ``None``. Na aplicação real ela está na percepção da Fase 1
+        (``committed_lookup``); o SDL (``SdlRepository``) não a guarda."""
+        lookup = self.committed_lookup or getattr(self.memory, "get_committed_action", None)
+        return lookup(node_id, target) if callable(lookup) else None
+
+    def _in_force(self, action: XAppAction) -> bool:
+        """Ação já confirmada pela RAN (o mesmo teste da Fase 1, ``is_incumbent``)."""
+        committed = self.committed_action(action.node_id, target_parameter(action))
+        return committed is not None and committed.action_id == action.action_id
+
+    @staticmethod
+    def _probabilities_with_side_in_force(held_new: int, held_old: int, n1_choice: Optional[int], eps: float):
+        """Sorteio entre deixar passar e segurar o lado novo. Deixar passar é a ação da RDL-N1, se for essa a dela."""
+        passes = held_old if n1_choice == held_old else KEEP_BOTH
+        if n1_choice is None:
+            return {passes: 0.5, held_new: 0.5}
+        away = min(eps, 0.5)
+        return {a: 1 - away if a == n1_choice else away for a in (passes, held_new)}
 
     def _resolve_by_exploration(self, conflict: ConflictEvent):
         from cardl.families import B, C, D, E, M, candidate_sides
@@ -183,7 +252,14 @@ class CARDLReasoning(Reasoning):
                           if {c.action_id for i in k for c in sides[i]} == kept_ids and mask[a] > 0), None)
         admissible = [a for a in range(len(mask)) if mask[a] > 0]
         eps = self.explore_epsilon
-        if n1_choice is None:                     # RDL-N1 fora das ações admissíveis: sorteio uniforme
+        old = [i for i, side in enumerate(sides) if all(self._in_force(c) for c in side)]
+        if len(old) == 2:                         # nada de novo: a RDL-N1 decide
+            return None, None
+        if old and not direct:
+            held = (HOLD_FIRST, HOLD_SECOND)
+            probs = self._probabilities_with_side_in_force(held[1 - old[0]], held[old[0]], n1_choice, eps)
+            admissible = sorted(probs)
+        elif n1_choice is None:                   # RDL-N1 fora das ações admissíveis: sorteio uniforme
             probs = {a: 1.0 / len(admissible) for a in admissible}
         else:
             probs = {a: eps / len(admissible) + (1 - eps) * (a == n1_choice) for a in admissible}
@@ -192,6 +268,7 @@ class CARDLReasoning(Reasoning):
                                 probabilities=[float(probs.get(a, 0.0)) for a in range(len(mask))], family=self._family)
         record.action = choice
         record.sides = [[c.action_id for c in side] for side in sides]
+        record.n1_action, record.side_in_force = n1_choice, old[0] if old else None
         if choice == n1_choice:
             record.source = "EXPLORACAO_N1"
             return n1, record
@@ -228,10 +305,11 @@ class CARDLReasoning(Reasoning):
             return "conflito com xApp de teste ou evento do cenário (Rogue, fault_injector): decide a RDL-N1"
         family_policy = self.families.get(self._family)
         if family_policy is not None and self.marl_enabled:
-            if len(conflict.involved_xapps) > family_policy.max_candidates:
+            if family_policy.split(list(conflict.involved_xapps)) is None:
                 return f"mais de {family_policy.max_candidates} candidatas na família {self._family}"
             return None
-        if self.policy is None:
+        rule = getattr(self, "family_a", "modelo") in RULES
+        if self.policy is None and not rule:
             return "sem checkpoint"
         if not self.marl_enabled:
             return "MARL desligado por política A1"
@@ -239,7 +317,8 @@ class CARDLReasoning(Reasoning):
             return f"conflito {conflict.conflict_type.name} fora do escopo do MAPPO"
         if any(a.parameter != "PRB_QUOTA" for a in conflict.involved_xapps):
             return "parâmetro fora do escopo do MAPPO"
-        if len(conflict.involved_xapps) > SLOTS:
+        v2 = rule or getattr(self.policy, "interface", None) in (MOTOR_V2, CELULA_V3)   # a ação em vigor é o no-op, sem posição
+        if sum(1 for a in conflict.involved_xapps if not (v2 and self._in_force(a))) > SLOTS:
             return f"mais de {SLOTS} candidatas"
         return None
 
@@ -253,10 +332,7 @@ class CARDLReasoning(Reasoning):
         report = self.kpm_by_node.get(node, self.latest_kpm)
         thp = getattr(report, "drb_thp_dl", None) if report is not None and report.node_id == node else None
         demand = min(1.0, float(thp) / self.base_throughput_mbps) if thp else 0.5
-        committed = None
-        get_committed = getattr(self.memory, "get_committed_action", None)
-        if callable(get_committed):
-            committed = get_committed(node, "PRB_QUOTA")
+        committed = self.committed_action(node, "PRB_QUOTA")
         cap = float(committed.value) if committed is not None else 50.0
         base = 2
         obs[base + 0] = demand
@@ -285,7 +361,8 @@ class CARDLReasoning(Reasoning):
         record = DecisionRecord("MAPPO", confidence=confidence, probabilities=[float(p) for p in probs],
                                 family=self._family)
         record.policy_sha256, record.action = fp.sha256, choice
-        kept = [candidates[i] for i in HOLD_ACTIONS.get(choice, ()) if i < len(candidates)]
+        sides = fp.split(candidates) or []
+        kept = [c for i in HOLD_ACTIONS.get(choice, ()) if i < len(sides) for c in sides[i]]
         if not kept:
             record.source, record.reason = "H_RDL", f"família {self._family}: política segurou todas as ações"
             return None, record
@@ -301,9 +378,52 @@ class CARDLReasoning(Reasoning):
             validation_level=0,
         ), record
 
+    def _resolve_by_mappo_v2(self, conflict: ConflictEvent):
+        """Checkpoints ``MOTOR_V2`` e ``CELULA_V3`` (docs/05 §7 e §8) e a regra fixa: candidatas novas em ordem canônica e o
+        no-op como decisão de manter o teto em vigor. A Fase 1 reconhece a ação já confirmada e não envia controle."""
+        rule = RULES.get(getattr(self, "family_a", "modelo"))
+        new = [c for c in conflict.involved_xapps if not self._in_force(c)]
+        if not new:
+            return None, DecisionRecord("H_RDL", "nenhuma candidata nova")
+        new = [new[i] for i in canonical_order(new)]
+        committed = self.committed_action(new[0].node_id, "PRB_QUOTA")
+        mask = np.zeros(ACTION_DIM, dtype=np.float32)
+        mask[:len(new)], mask[SLOTS] = 1.0, float(committed is not None)
+        cap = None if committed is None else float(committed.value)
+        if rule or self.policy.interface == CELULA_V3:
+            if not self.closed_loop_kpm:
+                return None, DecisionRecord("H_RDL", "sem KPM por fatia da janela")
+            if rule:
+                gnb = gnb_of(new[0].node_id)
+                s = slice_kpm(self.closed_loop_kpm, self.closed_loop_offered, gnb)
+                measured = self.cap_history.measured(gnb, s) if rule == REGRA_MEDIDA else None
+                options = {k: cap if k == SLOTS else float(new[k].value) for k in range(ACTION_DIM) if mask[k] > 0}
+                choice = rule_choice(options, {k: c.priority for k, c in enumerate(new)}, cap, s, measured=measured)
+                return self._decided(conflict, new, committed, choice, DecisionRecord(rule, confidence=1.0))
+            obs = cell_observation(new, cap, self.closed_loop_kpm, self.closed_loop_offered, gnb_of(new[0].node_id))
+        else:
+            obs = motor_observation(new, cap)
+        probs = self.policy.probabilities(obs, mask)
+        choice = int(np.argmax(probs))
+        record = DecisionRecord("MAPPO", confidence=float(probs[choice]), probabilities=[float(p) for p in probs])
+        if record.confidence < self.min_confidence:
+            record.source, record.reason = "H_RDL", f"confiança {record.confidence:.2f} < {self.min_confidence:.2f}"
+            return None, record
+        return self._decided(conflict, new, committed, choice, record)
+
+    @staticmethod
+    def _decided(conflict: ConflictEvent, new: List[XAppAction], committed: Any, choice: int, record: DecisionRecord):
+        winner = committed if choice == SLOTS else new[choice]
+        record.action = choice
+        return ResolutionAction(conflict_id=conflict.conflict_id, strategy_used=ResolutionStrategy.MARL_AGENT,
+                                winning_actions=[winner], modified_value=winner.value, confidence=record.confidence,
+                                validation_level=0), record
+
     def _resolve_by_mappo(self, conflict: ConflictEvent):
         if self._family != A and self.families.get(self._family) is not None:
             return self._resolve_by_family(conflict)
+        if getattr(self, "family_a", "modelo") in RULES or getattr(self.policy, "interface", None) in (MOTOR_V2, CELULA_V3):
+            return self._resolve_by_mappo_v2(conflict)
         candidates = list(conflict.involved_xapps)
         obs = self._observation(candidates)
         mask = np.zeros(ACTION_DIM, dtype=np.float32)
@@ -365,8 +485,9 @@ def build_cardl_xapp():
 
 
 def install_reasoning(app: Any, reasoning: CARDLReasoning) -> None:
-    """Põe o raciocínio na xApp: grafo de conhecimento, pesos da A1 20001 e liga/desliga da A1 20002."""
+    """Põe o raciocínio na xApp: grafo de conhecimento, ações em vigor, pesos da A1 20001 e liga/desliga da A1 20002."""
     reasoning.knowledge_graph = app.knowledge_graph
+    reasoning.committed_lookup = app.perception.get_committed_action
     app.reasoning = reasoning
     # O tipo A1 20002 (CARDL_Model_Policy) é definido na Fase 1, fonte única dos esquemas
     previous = app._apply_a1_policy

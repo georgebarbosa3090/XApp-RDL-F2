@@ -115,6 +115,26 @@ def test_attach_installs_router_with_phase1_policies_and_a1_20002():
     reasoning = attach_hierarchical(app, clock=clock)
     assert app.reasoning is reasoning and isinstance(reasoning, HierarchicalReasoning)
     assert reasoning.knowledge_graph is app.knowledge_graph and reasoning.clock is clock
+    power = XAppAction(xapp_id="cco", node_id="gnb_0", parameter="TX_POWER", value=10.0, priority=75)
+    assert not reasoning._in_force(power)
+    app.perception.commit_actions([power])                        # confirmada pela RAN: em vigor
+    assert reasoning._in_force(power)
+
+
+def test_prb_cap_in_force_reaches_the_observation_of_family_a():
+    """Com a RDLxApp real, o teto observado é o confirmado pela RAN. O SDL não o guarda: antes, era sempre 50 %."""
+    from src.rdl_xapp import RDLxApp
+    from cardl.marl.env import N_AGENTS
+    app = RDLxApp(serve_http=False)
+    reasoning = attach_hierarchical(app, clock=Clock())
+    conflict = _prb()
+    cap = lambda: round(float(reasoning._observation(conflict.involved_xapps)[N_AGENTS + 2]), 6)  # noqa: E731
+    assert not hasattr(app.memory, "get_committed_action") and cap() == 0.5          # nada confirmado: valor neutro
+    for value in (20.0, 90.0):
+        app.perception.commit_actions([XAppAction(xapp_id="ranslicer", node_id="gnb_0", parameter="PRB_QUOTA",
+                                                  value=value, priority=90)])
+        assert cap() == value / 100.0
+    assert reasoning.committed_action("gnb_1", "PRB_QUOTA") is None
     assert app.a1_policies.put_policy("20001", "g", {"energy_weight": 0.4})[0]
     assert reasoning.w_energy == 0.4
     assert app.a1_policies.put_policy("20002", "m", {"marl_enabled": False})[0]

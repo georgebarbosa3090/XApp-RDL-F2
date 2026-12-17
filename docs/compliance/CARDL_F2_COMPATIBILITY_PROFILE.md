@@ -6,7 +6,7 @@ Situação em 2026-12-15, conferida no código e no CI da `main` (`5796254`).
 
 A Fase 2 é uma camada sobre a RDL-N1, não uma xApp à parte:
 
-- **Dependência.** O núcleo da Fase 1 é instalado como pacote (`xapp-rdl-f1[oran]`, fixado por commit no `pyproject.toml`, hoje `609a8d31`). Na malha fechada, o orquestrador da Fase 1 lê o código da Fase 2 de `RDL_F2_ROOT`, e o manifesto de cada execução grava o commit das duas fases.
+- **Dependência.** O núcleo da Fase 1 é instalado como pacote (`xapp-rdl-f1[oran]`, fixado por commit no `pyproject.toml`, hoje `551acaba`). Na malha fechada, o orquestrador da Fase 1 lê o código da Fase 2 de `RDL_F2_ROOT`, e o manifesto de cada execução grava o commit das duas fases.
 - **Barreira de segurança.** Toda ação escolhida pela RDL-N2 passa pelo `Refinement` / Safety Guard da Fase 1 (limites físicos, histerese, limite de frequência por alvo) e é recusada se violá-lo.
 - **Reserva.** Sem modelo, fora do escopo, com confiança baixa ou fora do orçamento de tempo, decide a RDL-N1 ([docs/01](../01_arquitetura_e_modelagem.md) §3).
 - **Versões O-RAN.** As da Fase 1 (E2AP, E2SM-KPM, E2SM-RC, O-RAN SC): ver a [matriz de versões E2 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/e2/version-matrix.md). A Fase 2 não tem codec nem conexão E2 próprios.

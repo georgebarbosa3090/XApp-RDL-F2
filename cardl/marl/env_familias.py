@@ -1,7 +1,7 @@
 # Autor: George Barbosa
 # Software próprio do projeto RDL-N2 (Fase 2). Licença: Apache-2.0 (ver LICENSE).
 """
-Ambiente empírico das famílias B, D, E e M da RDL-N2 (docs/07 §8, 2026-11-22).
+Ambiente empírico das famílias B, C, D, E e M da RDL-N2 (docs/07 §8 e §11).
 
 Os conflitos de alta complexidade que sobem à RDL-N2 na malha fechada são, quase todos, de famílias sem política:
 potência direta e recorrente (EnergySaver × CCO, família E), handover × potência entre células (D), margem A3 ×
@@ -34,9 +34,10 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from cardl.families import B, D, E, HOLD_ACTIONS, HOLD_BOTH, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH, M, classify_params
+from cardl.families import B, C, D, E, HOLD_ACTIONS, HOLD_BOTH, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH, M, classify_params
+from cardl.marl.env_handover_prb import propensity_weight
 
-FAMILIES_ENV = (B, D, E, M)
+FAMILIES_ENV = (B, C, D, E, M)
 PARAMS = ("PRB_QUOTA", "TX_POWER", "SCHEDULER_WEIGHT", "A3_OFFSET", "HANDOVER", "CELL_STATE")
 SCALE = {"PRB_QUOTA": 100.0, "TX_POWER": 20.0, "SCHEDULER_WEIGHT": 100.0, "A3_OFFSET": 10.0, "HANDOVER": 1.0,
          "CELL_STATE": 1.0}
@@ -52,7 +53,10 @@ OBS_DIM_SEM_QP = len(OBS_FEATURES)          # políticas treinadas antes da prev
 # previsão do QP que o TS usou no handover (relatório "TS, AD e QP" da Fase 1, alternativa 2; melhoria sugerida pelo
 # autor): presente, ganho previsto, ganho pelo limite inferior e incerteza, em fração da oferta do UE
 OBS_FEATURES += ["qp_presente", "qp_ganho", "qp_ganho_conservador", "qp_incerteza"]
+OBS_DIM_SEM_LADOS = len(OBS_FEATURES)       # políticas treinadas antes dos conflitos com dois lados de várias candidatas
+OBS_FEATURES += ["lado1_n", "lado2_n"]      # candidatas de cada lado / 10 (docs/07 §10.2)
 OBS_DIM = len(OBS_FEATURES)
+N1_DESCONHECIDA = -1                        # a decisão da RDL-N1 não é uma das ações ou não dá para saber
 GLOBAL_DIM = OBS_DIM + 2
 ACTION_DIM = len(HOLD_ACTIONS)
 N_AGENTS = 1
@@ -140,15 +144,55 @@ class Context:
     load_dst: float = 0.5
     run_id: str = ""
     qp: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)   # qp_flags do handover entre as candidatas
+    # candidatas de cada lado, com a célula e o UE de cada uma: (gnb, parâmetro, mudança, célula, gap de RSRP,
+    # satisfação do UE, carga do destino, já em vigor). ``cands`` é a primeira de cada lado.
+    sides: Tuple[Tuple[Tuple, ...], ...] = ()
+    explored: int = 0                         # 0: sem sorteio; 1: sorteio igual à RDL-N1; 2: fora da RDL-N1
+
+
+def split_sides(cands: List[Any], key=lambda c: (c["parameter"], c["xapp_id"])) -> Optional[List[List[Any]]]:
+    """Os dois lados, na ordem canônica (a regra de ``cardl.families.candidate_sides``); duas candidatas são sempre
+    dois lados."""
+    if len(cands) == 2:
+        return [[cands[0]], [cands[1]]]
+    groups: Dict[Any, List[Any]] = {}
+    for c in cands:
+        groups.setdefault(key(c), []).append(c)
+    return list(groups.values()) if len(groups) == 2 else None
+
+
+def n1_choice_from(resolution: Dict[str, Any], side_ids: Sequence[Sequence[str]], direct: bool) -> int:
+    """Decisão da RDL-N1 no conflito, como ação de ``HOLD_ACTIONS``, ou ``N1_DESCONHECIDA``.
+
+    Num sorteio (N12X) ``winners`` é a ação sorteada; a da RDL-N1 vem em ``n1_action`` (nulo: não era uma das ações).
+    Registros sem esse campo: é a de maior probabilidade, e empate quer dizer que não era uma das ações. Se o MAPPO
+    decidiu, ``winners`` também não é dela."""
+    mask = action_mask(direct)
+    if resolution.get("propensity") and "n1_action" in resolution:
+        a = resolution["n1_action"]
+        return int(a) if a is not None and mask[int(a)] > 0 else N1_DESCONHECIDA
+    probs = resolution.get("action_probabilities")
+    if resolution.get("propensity") and probs:
+        top = [i for i, p in enumerate(probs) if p >= max(probs) - 1e-9]
+        return top[0] if len(top) == 1 and mask[top[0]] > 0 else N1_DESCONHECIDA
+    if resolution.get("source") == "MAPPO" or str(resolution.get("source", "")).startswith("EXPLORACAO"):
+        return N1_DESCONHECIDA
+    kept = set(resolution.get("winners") or [])
+    for a, k in HOLD_ACTIONS.items():
+        if mask[a] > 0 and kept == {i for s in k for i in side_ids[s]}:
+            return a
+    return N1_DESCONHECIDA
 
 
 def build_context(family: str, direct: bool, cands: List[Dict[str, Any]], cells: Sequence[Dict[str, Any]],
                   ues: Sequence[Dict[str, Any]], offered: Dict[int, float], recurrence: int = 0,
-                  winners: Optional[Sequence[str]] = None, run_id: str = "") -> Optional[Context]:
+                  winners: Optional[Sequence[str]] = None, run_id: str = "",
+                  resolution: Optional[Dict[str, Any]] = None, current: Optional[set] = None) -> Optional[Context]:
     """Contexto de um conflito a partir do KPM da janela (formato do log da malha fechada) e das candidatas."""
-    if len(cands) != 2:
+    groups = split_sides(sorted(cands, key=order_key)) if len(cands) >= 2 else None
+    if groups is None:
         return None
-    cands = sorted(cands, key=order_key)
+    cands = [g[0] for g in groups]
     by_gnb = {int(c["gnb"]): c for c in cells}
     first = cands[0]
     cell = by_gnb.get(int(first["gnb"]))
@@ -183,14 +227,36 @@ def build_context(family: str, direct: bool, cands: List[Dict[str, Any]], cells:
         here = by_gnb.get(int(c["gnb"]))
         delta = 0.0 if p == "HANDOVER" else float(c["value"]) - current_value(here, p)
         slots.append((p, delta, int(c.get("priority", 50)), is_energy_xapp(c.get("xapp_id", "")), ad_flags(c.get("ad"))))
-    choice = KEEP_BOTH
-    if winners is not None:
-        ids = [c.get("id") for c in cands]
-        kept = tuple(i for i, x in enumerate(ids) if x in set(winners))
-        choice = next((a for a, k in HOLD_ACTIONS.items() if k == kept), KEEP_BOTH)
+    res = dict(resolution or {}, **({} if winners is None else {"winners": list(winners)}))
+    choice = n1_choice_from(res, [[c.get("id") for c in g] for g in groups], direct) if res else N1_DESCONHECIDA
+    explored = 0 if not res.get("propensity") else (1 if res.get("family_action") == choice else 2)
+
+    def member(c):
+        here, p = by_gnb.get(int(c["gnb"])), c["parameter"]
+        if here is None:
+            return None
+        mgap, msat, mdst = 0.0, 0.5, 0.0
+        if p == "HANDOVER":
+            to = by_gnb.get(int(round(float(c["value"]))))
+            u = next((x for x in ues if int(x.get("ue", -1)) == int(c.get("ue", -1))), None)
+            if u is not None and to is not None:
+                rsrp = u.get("rsrp_dbm") or {}
+                mgap = float(rsrp.get(str(to["cell_id"]), 0.0)) - float(rsrp.get(str(here["cell_id"]), 0.0))
+                off = offered.get(int(c["ue"]))
+                msat = float(min(1.0, (u.get("thp_mbps") or 0.0) / off)) if off else 0.5
+            mdst = float((to or {}).get("prb_util") or 0.0)
+        mcell = (float(here.get("prb_util") or 0.0), min(1.0, (here.get("n_ues") or 0) / 40.0),
+                 cell_satisfaction(here, ues, offered), min(1.0, (here.get("delay_ms") or 0.0) / 20.0),
+                 current_value(here, "TX_POWER") / 20.0)
+        delta = 0.0 if p == "HANDOVER" else float(c["value"]) - current_value(here, p)
+        return (int(c["gnb"]), p, delta, mcell, mgap, msat, mdst, current is not None and c.get("id") not in current)
+
+    sides = tuple(tuple(member(c) for c in g) for g in groups)
+    if any(m is None for s in sides for m in s):
+        return None
     return Context(family=family, direct=direct, cell=cvec, dst=dvec, ue=(gap, sinr, ue_sat), cands=tuple(slots),
                    recurrence=int(recurrence), n1_choice=choice, load=load, load_dst=dvec[0], run_id=run_id,
-                   qp=qp_flags(ho.get("qp")) if ho is not None else (0.0, 0.0, 0.0, 0.0))
+                   qp=qp_flags(ho.get("qp")) if ho is not None else (0.0, 0.0, 0.0, 0.0), sides=sides, explored=explored)
 
 
 def observation(c: Context) -> np.ndarray:
@@ -201,6 +267,7 @@ def observation(c: Context) -> np.ndarray:
         obs += onehot + [float(np.clip(delta / SCALE.get(p, 1.0), -1, 1)), prio / 100.0, 1.0 if energy else 0.0] + list(ad)
     obs += [min(c.recurrence, 5) / 5.0, 1.0 if c.direct else 0.0]
     obs += list(c.qp)
+    obs += [min(1.0, len(s) / 10.0) for s in c.sides]
     return np.asarray(obs, dtype=np.float32)
 
 
@@ -214,16 +281,17 @@ def action_mask(direct: bool) -> np.ndarray:
 
 def contexts_from_transitions(transitions: Sequence[Dict[str, Any]], families: Sequence[str] = FAMILIES_ENV
                               ) -> Dict[str, List[Context]]:
-    """Contextos dos conflitos reais por família (resoluções com duas candidatas, sem xApp de teste)."""
+    """Contextos dos conflitos reais por família (resoluções com dois lados, sem xApp de teste)."""
     out: Dict[str, List[Context]] = {f: [] for f in families}
     seen: Dict[str, Dict[str, Dict]] = {}       # propostas já vistas por execução (incumbentes de janelas anteriores)
     for rec in transitions:
         props = seen.setdefault(rec.get("run_id", ""), {})
+        current = {p["id"] for p in rec.get("proposals") or []}
         props.update({p["id"]: p for p in rec.get("proposals") or []})
         offered = {int(k): float(v) for k, v in (rec.get("ue_offered_mbps") or {}).items()}
         for r in rec.get("resolutions") or []:
             inv = [props.get(i) for i in r.get("involved") or []]
-            if any(p is None for p in inv) or len(inv) != 2:
+            if any(p is None for p in inv) or len(inv) < 2:
                 continue
             fam = r.get("family") or classify_params(r.get("conflict_type", ""), [p["parameter"] for p in inv],
                                                      [p["xapp_id"] for p in inv])
@@ -231,7 +299,7 @@ def contexts_from_transitions(transitions: Sequence[Dict[str, Any]], families: S
                 continue
             ctx = build_context(fam, r.get("conflict_type") == "DIRECT", inv, rec.get("cells") or [],
                                 rec.get("ues") or [], offered, recurrence=_recurrence(r.get("route_reason", "")),
-                                winners=r.get("winners"), run_id=rec.get("run_id", ""))
+                                resolution=r, run_id=rec.get("run_id", ""), current=current)
             if ctx is not None:
                 out[fam].append(ctx)
     return out
@@ -260,6 +328,7 @@ class EffectModel:
     source: str = "prior"
     features: Dict[str, List[List[float]]] = field(default_factory=dict)
     k_neighbors: int = 5
+    weights: Dict[str, List[float]] = field(default_factory=dict)   # 1 / probabilidade do sorteio (N12X); 1 sem sorteio
 
     @staticmethod
     def key(parameter: str, sign: int, load_bin: Optional[int] = None) -> str:
@@ -275,10 +344,17 @@ class EffectModel:
         n = len(self.effects[k])
         f = self.features.get(k)
         if feats is None or not f or len(f) != n or n <= self.k_neighbors:
-            return int(rng.integers(n))
+            return self._draw(rng, k, np.arange(n))
         d = np.linalg.norm(np.asarray(f, dtype=np.float64) - np.asarray(feats, dtype=np.float64), axis=1)
         nearest = np.argsort(d, kind="stable")[:self.k_neighbors]
-        return int(nearest[int(rng.integers(len(nearest)))])
+        return self._draw(rng, k, nearest)
+
+    def _draw(self, rng: np.random.Generator, k: str, idx: np.ndarray) -> int:
+        w = self.weights.get(k)
+        if not w or len({w[i] for i in idx}) == 1:
+            return int(idx[int(rng.integers(len(idx)))])
+        p = np.asarray([w[i] for i in idx], dtype=np.float64)
+        return int(rng.choice(idx, p=p / p.sum()))
 
     def sample(self, rng: np.random.Generator, parameter: str, delta: float, load: float,
                feats: Optional[Sequence[float]] = None) -> np.ndarray:
@@ -299,6 +375,7 @@ class EffectModel:
         d = asdict(self)
         d["effects"] = {k: len(v) for k, v in self.effects.items()}
         d.pop("features", None)
+        d["weighted_effects"] = {k: sum(x > 1 for x in v) for k, v in d.pop("weights").items() if any(x > 1 for x in v)}
         return d
 
 
@@ -317,6 +394,7 @@ def fit_effects(transitions: Sequence[Dict[str, Any]], handovers: Sequence[Dict[
     feats: Dict[str, List[List[float]]] = {}
     deltas: Dict[str, List[float]] = {}
     counts: Dict[str, int] = {}
+    weights: Dict[str, List[float]] = {}
     for rec in transitions:
         later = rec.get("cells_1s")
         if not later:
@@ -330,6 +408,10 @@ def fit_effects(transitions: Sequence[Dict[str, Any]], handovers: Sequence[Dict[
         after = {int(c["gnb"]): c for c in later}
         offered = {int(k): float(v) for k, v in (rec.get("ue_offered_mbps") or {}).items()}
         ues = rec.get("ues") or []
+        prop: Dict[str, float] = {}             # ação que só foi aplicada por sorteio: probabilidade registrada
+        for r in rec.get("resolutions") or []:
+            for i in (r.get("winners") or []) if r.get("propensity") else []:
+                prop[i] = prop.get(i, 1.0) * float(r["propensity"])
         for a in applied:
             g, p = int(a["gnb"]), a["parameter"]
             if p == "HANDOVER" or per_cell.get(g) != 1 or g not in before or g not in after:
@@ -350,9 +432,11 @@ def fit_effects(transitions: Sequence[Dict[str, Any]], handovers: Sequence[Dict[
                 effects.setdefault(k, []).append(vec)
                 feats.setdefault(k, []).append(fv)
                 deltas.setdefault(k, []).append(abs(delta))
+                weights.setdefault(k, []).append(propensity_weight(prop.get(a["id"])))
             counts[p] = counts.get(p, 0) + 1
     ref = {k: float(np.median(v)) for k, v in deltas.items() if v}
-    model = EffectModel(effects=effects, ref=ref, n_actions=counts, source="calibrado", features=feats)
+    model = EffectModel(effects=effects, ref=ref, n_actions=counts, source="calibrado", features=feats,
+                        weights=weights)
     if handovers:
         from cardl.marl.env_handover_prb import fit_response
         ho = fit_response(handovers)
@@ -421,21 +505,25 @@ class FamilyEnv:
         if self.action_mask()[action] < 0.5:
             action = c.n1_choice if self.action_mask()[c.n1_choice] > 0.5 else HOLD_SECOND
         kept = HOLD_ACTIONS[action]
-        d_sat = d_delay = energy = 0.0
-        lost = False
-        for i, (p, delta, _prio, _en, _ad) in enumerate(c.cands):
-            if i not in kept:
+        d_delay = energy = 0.0
+        d_cell: Dict[int, float] = {}
+        lost, n = False, 0
+        for gnb, p, delta, cell, gap, ue_sat, load_dst, incumbent in (m for i in kept for m in c.sides[i]):
+            if incumbent:                       # já em vigor: mantê-la ou segurá-la não muda a rede agora
                 continue
+            n += 1
             if p == "HANDOVER":
-                lost = lost or bool(self.rng.random() < self.model.p_loss(c.ue[0]))
+                fell = bool(self.rng.random() < self.model.p_loss(gap))
+                lost = lost or fell
                 sat = self.model.sat_after_ho
-                after = 0.0 if lost else (c.ue[2] if sat is None else float(sat[_load_bin(c.load_dst)]))
-                d_sat += (after - c.ue[2]) / max(1.0, 40.0 * c.cell[1])     # um UE na satisfação da célula
+                after = 0.0 if fell else (ue_sat if sat is None else float(sat[_load_bin(load_dst)]))
+                d_cell[gnb] = d_cell.get(gnb, 0.0) + (after - ue_sat) / max(1.0, 40.0 * cell[1])   # um UE na célula
                 continue
-            vec = self.model.sample(self.rng, p, delta, c.load, EffectModel.feature_vector(c.cell, p, delta))
-            d_sat += float(vec[0]); d_delay += float(vec[1]); energy += float(vec[3])
-        degraded = d_sat < -cfg.degradation_limit
-        n = len(kept)
+            vec = self.model.sample(self.rng, p, delta, cell[0], EffectModel.feature_vector(cell, p, delta))
+            d_cell[gnb] = d_cell.get(gnb, 0.0) + float(vec[0])
+            d_delay += float(vec[1]); energy += float(vec[3])
+        d_sat = sum(d_cell.values())
+        degraded = any(v < -cfg.degradation_limit for v in d_cell.values())
         reward = cfg.w_sat * d_sat + cfg.w_energy * energy - cfg.w_delay * max(0.0, d_delay) - cfg.c_control * n
         cost = 1.0 if (lost or degraded) else 0.0
         info = StepInfo(action=action, applied=(0 in kept, 1 in kept), lost=lost, degraded=degraded, d_sat=d_sat,
@@ -472,8 +560,8 @@ def candidates_from_actions(actions: list) -> List[Dict[str, Any]]:
 def make_observe(family: str, obs_dim: int = OBS_DIM):
     """Observação de um conflito real: KPM da janela entregue ao raciocínio (``observe_kpm``) e candidatas. Com
     ``obs_dim`` = ``OBS_DIM_SEM_QP`` (política treinada antes da previsão do QP), a observação sai sem ela."""
-    if obs_dim not in (OBS_DIM, OBS_DIM_SEM_QP):
-        raise ValueError(f"dimensão da observação {obs_dim}: esperado {OBS_DIM} ou {OBS_DIM_SEM_QP}")
+    if obs_dim not in (OBS_DIM, OBS_DIM_SEM_LADOS, OBS_DIM_SEM_QP):
+        raise ValueError(f"dimensão da observação {obs_dim}: esperado {OBS_DIM}, {OBS_DIM_SEM_LADOS} ou {OBS_DIM_SEM_QP}")
     def observe(reasoning, candidates: list) -> np.ndarray:
         kpm = getattr(reasoning, "closed_loop_kpm", None)
         if not kpm:

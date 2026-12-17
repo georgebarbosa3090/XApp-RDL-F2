@@ -1,0 +1,73 @@
+{
+  "schema": "xapp-rdl-f2/model-selection/v1",
+  "rule": "validação nas sementes 8001–8010; elegível se violação do SLA crítico ≤ cost_limit; maior recompensa entre os elegíveis; sem elegível, só RDL-N1",
+  "cost_limit": 0.05,
+  "validation_seeds": [
+    8001,
+    8002,
+    8003,
+    8004,
+    8005,
+    8006,
+    8007,
+    8008,
+    8009,
+    8010
+  ],
+  "candidates": [
+    {
+      "seed": 101,
+      "eligible": true,
+      "reason": "violação ≤ limite do CMDP",
+      "checkpoint": "experiments/training_20261216_motor/mappo_seed101/actor_critic.pt",
+      "sha256": "96dffb1ed83fda5eac61f5b561ab683faae4d8679d04892456fa7de90849430f",
+      "validation": {
+        "episode_reward_mean": 65.74359709794732,
+        "episode_reward_sd": 3.327169513826728,
+        "critical_sla_violation_rate": 0.03229166666666667,
+        "active_prb_ratio_mean": 0.3361145833333333,
+        "critical_satisfaction_mean": 0.9930181380295707,
+        "embb_satisfaction_mean": 0.715060340609607,
+        "cap_changes_per_step": 0.86875
+      }
+    },
+    {
+      "seed": 102,
+      "eligible": true,
+      "reason": "violação ≤ limite do CMDP",
+      "checkpoint": "experiments/training_20261216_motor/mappo_seed102/actor_critic.pt",
+      "sha256": "7321ecd03b1010e8f61ffba17819be1306a71f25778ecdea201db57898929b7a",
+      "validation": {
+        "episode_reward_mean": 68.11112509154455,
+        "episode_reward_sd": 0.3582270600711618,
+        "critical_sla_violation_rate": 0.025,
+        "active_prb_ratio_mean": 0.39217708333333334,
+        "critical_satisfaction_mean": 0.9951477848570967,
+        "embb_satisfaction_mean": 0.9864808006459759,
+        "cap_changes_per_step": 1.3572916666666666
+      }
+    },
+    {
+      "seed": 103,
+      "eligible": true,
+      "reason": "violação ≤ limite do CMDP",
+      "checkpoint": "experiments/training_20261216_motor/mappo_seed103/actor_critic.pt",
+      "sha256": "58a8a826a918eaa3899c3885daf7829b7609956a36fbb579d914e2a9455ae751",
+      "validation": {
+        "episode_reward_mean": 66.82581123656327,
+        "episode_reward_sd": 2.7893628959095897,
+        "critical_sla_violation_rate": 0.022916666666666665,
+        "active_prb_ratio_mean": 0.3506979166666667,
+        "critical_satisfaction_mean": 0.9968903175424223,
+        "embb_satisfaction_mean": 0.7859540738844241,
+        "cap_changes_per_step": 0.9239583333333333
+      }
+    }
+  ],
+  "selected": {
+    "seed": 102,
+    "checkpoint": "experiments/training_20261216_motor/mappo_seed102/actor_critic.pt",
+    "sha256": "7321ecd03b1010e8f61ffba17819be1306a71f25778ecdea201db57898929b7a"
+  },
+  "publication_eligible": false
+}
