@@ -318,6 +318,7 @@ Descrição: satisfação ponderada média, de `experiments/s8_tres_bracos/resul
 
 - **S8B:** o modelo manteve 79 % e perdeu da regra, como previsto.
 - **S8D:** o modelo teve a melhor média, mas sem o mesmo sinal nas cinco sementes, o que o critério exige. Em duas sementes, a regra manteve 90 % com a URLLC mal atendida, e o modelo baixou para 40 %.
+- **Decisão do autor (2026-12-17):** a regra fixa entra em uso no lugar do modelo antigo (`bbbef58d…`), pelo valor `rdl.familiaA: regra` do Helm da Fase 1. Os trechos das §1 a §7 que falam em "modelo em uso" descrevem a situação até essa data.
 - **O ambiente de treino não tem feixes.** A regra também não os considera. Um próximo ambiente deveria incluir esse efeito.
 
 **Limites.**

@@ -119,11 +119,11 @@ Na RDL-N2, o conflito volta à RDL-N1 (`CARDLReasoning`) quando:
 - o MAPPO escolhe uma posição sem candidata. No modelo em uso, o no-op é proibido no motor; nos checkpoints `motor-v2`, ele mantém o teto em vigor ([docs/05](05_treino_mappo_calibrado.md) §7);
 - a política A1 20002 desliga o MARL.
 
-Para comparação, `CARDL_FAMILIA_A=regra` põe uma regra fixa sobre o KPM por fatia no lugar do modelo da família A, com o mesmo roteamento ([docs/05](05_treino_mappo_calibrado.md) §8). O padrão é `modelo`.
+Com `CARDL_FAMILIA_A=regra`, uma regra fixa sobre o KPM por fatia decide no lugar do modelo da família A, com o mesmo roteamento ([docs/05](05_treino_mappo_calibrado.md) §8). É o que a implantação da Fase 1 usa desde 2026-12-17. Sem a variável, o motor usa o modelo.
 
 ## 4. Formulação: o CMDP da família A
 
-O único modelo treinado e em uso é o da família A: disputa direta pelo teto de PRB de uma fatia no mesmo gNB. O ambiente (`cardl/marl/env.py`) é um processo de decisão de Markov com restrição (CMDP) e dois agentes.
+O único modelo selecionado em `experiments/training/selection.json` é o da família A; desde 2026-12-17 a implantação usa a regra fixa no lugar dele. Ele trata a disputa direta pelo teto de PRB de uma fatia no mesmo gNB. O ambiente (`cardl/marl/env.py`) é um processo de decisão de Markov com restrição (CMDP) e dois agentes.
 
 | Elemento | Definição no código |
 | :-- | :-- |
