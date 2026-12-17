@@ -205,7 +205,7 @@ Descrição: uma candidata pode ter o maior teto e a maior prioridade, por isso 
 
 ## 8. Retreino com KPM por fatia (2026-12-16)
 
-**Em resumo.** O próximo modelo verá a vazão, a satisfação e a ocupação da cota de cada fatia, que faltavam no teste do S8 (§7). No ambiente simulado, o modelo novo (`60e5f053…`) superou a RDL-N1 com folga e a regra fixa por pouco. Está **aprovado para um teste no RIC real**, mas ainda não em uso. O critério foi fixado antes do treino.
+**Em resumo.** O próximo modelo verá a vazão, a satisfação e a ocupação da cota de cada fatia, que faltavam no teste do S8 (§7). No ambiente simulado, o modelo novo (`60e5f053…`) superou a RDL-N1 com folga e a regra fixa por pouco. No RIC real, com quatro cargas do S8, **não superou a regra fixa pelo critério** e não foi posto em uso. O critério foi fixado antes do treino.
 
 **O que estava errado no ambiente das §1 e §7.** Cada fatia tinha um teto próprio, sem relação com o da outra. No RIC real há um teto por célula: a eMBB recebe `v` % dos PRBs e as demais fatias, `100 − v`. O ambiente não podia ensinar essa troca.
 
@@ -287,7 +287,7 @@ Descrição: `experiments/training_celula/comparacao.json`. O acerto usa os 200 
 
 O modelo **não foi posto em uso**: `experiments/training/selection.json` não mudou. O teste no RIC real deve incluir a regra fixa como terceiro braço, além da RDL-N1 e do modelo.
 
-**Teste no RIC real: preparado, não executado.** A regra fixa entrou no motor (`CARDL_FAMILIA_A=regra`), com o mesmo roteador, o mesmo KPM e as mesmas reservas do modelo. É a mesma função do ambiente (`rule_choice`), e um teste confere que os dois fazem a mesma escolha. O padrão continua sendo o modelo. O desenho e o critério estão no pré-registro 15 da Fase 1.
+**Teste no RIC real.** A regra fixa entrou no motor (`CARDL_FAMILIA_A=regra`), com o mesmo roteador, o mesmo KPM e as mesmas reservas do modelo. É a mesma função do ambiente (`rule_choice`), e um teste confere que os dois fazem a mesma escolha. O padrão continua sendo o modelo. O desenho e o critério estão no pré-registro 15 da Fase 1.
 
 **Previsão para o S8** (`experiments/closed_loop/prever_s8.py`, com os parâmetros de fábrica das xApps e o roteador da RDL):
 
@@ -302,6 +302,23 @@ Descrição: satisfação ponderada e o teto que fica mais tempo em vigor, em `e
 - Em 108 cargas do S8, a regra superou a RDL-N1 em 14 e o modelo em 11, sem perder em nenhuma. **O modelo não superou a regra em nenhuma carga** e perdeu em 3.
 - O modelo só troca o teto quando a URLLC está muito mal atendida. Com 26 % de atendimento (S8), troca; com 70 % (S8B), mantém o teto alto, embora baixar fosse melhor.
 - O ganho sobre a regra no teste de 1.000 episódios vem de cargas e propostas sorteadas, que o S8 não reproduz.
+
+A previsão da S8C usava a disposição original dos UEs, trocada antes das execuções (emendas 1 e 2 do pré-registro 15).
+
+**Resultado no RIC real (2026-12-17): o critério aponta a regra fixa no lugar do modelo.** Foram 60 execuções válidas, com as sementes 17901 a 17905:
+
+| Carga | RDL-N1 | Regra fixa | Modelo |
+| :-- | --: | --: | --: |
+| S8 | 0,35 | 0,48 | 0,48 |
+| S8B | 0,67 | 0,79 | 0,67 |
+| S8C | 0,95 | 0,97 | 0,97 |
+| S8D | 0,50 | 0,55 | 0,62 |
+
+Descrição: satisfação ponderada média, de `experiments/s8_tres_bracos/resultado.json` da Fase 1. S8C: todos os UEs no mesmo feixe; S8D: três UEs eMBB em direções diferentes.
+
+- **S8B:** o modelo manteve 79 % e perdeu da regra, como previsto.
+- **S8D:** o modelo teve a melhor média, mas sem o mesmo sinal nas cinco sementes, o que o critério exige. Em duas sementes, a regra manteve 90 % com a URLLC mal atendida, e o modelo baixou para 40 %.
+- **O ambiente de treino não tem feixes.** A regra também não os considera. Um próximo ambiente deveria incluir esse efeito.
 
 **Limites.**
 

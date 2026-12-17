@@ -32,7 +32,7 @@ A Fase 2 não copia o núcleo: depende do pacote da Fase 1, fixado por commit, e
 | Escopo | só disputa direta de teto de PRB (família A); os demais conflitos voltam à RDL-N1 |
 | No ambiente calibrado | recompensa 69,10 contra 67,05 da RDL-N1, com 1,9 % de violação do SLA crítico (limite de 5 %). O ambiente é substituto, não RAN |
 | Na malha fechada da Fase 1 | braços N12 e N12G na campanha em execução ([pré-registro 11 da Fase 1](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/preregistros/11_campanha_malha_fechada_s0_s15.md)) |
-| Próximo modelo da família A | `60e5f053…`, com KPM por fatia: aprovado no ambiente simulado, ainda fora de uso; o teste no RIC real, com a regra fixa e a RDL-N1, está preparado ([docs/05](docs/05_treino_mappo_calibrado.md) §8) |
+| Próximo modelo da família A | `60e5f053…`, com KPM por fatia: aprovado no ambiente simulado e fora de uso; no RIC real, o critério apontou a regra fixa no lugar dele ([docs/05](docs/05_treino_mappo_calibrado.md) §8) |
 | Outras famílias de conflito | nova coleta N12X preparada para depois da campanha ([docs/07](docs/07_ambiente_ampliado_rdl_n2.md)) |
 | Afirmações C1–C6 | `NOT_VERIFIED` ([`specs/claims.yaml`](specs/claims.yaml)) |
 
