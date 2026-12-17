@@ -28,7 +28,7 @@ import numpy as np
 
 from cardl.marl.baselines import BASELINES
 from cardl.marl.env import N_AGENTS, SLOTS, CalibratedSliceEnv, EnvConfig, canonical_order
-from cardl.marl.env_celula import CELULA_V3, CellConfig, kpm_rule, oracle
+from cardl.marl.env_celula import CELULA_V3, CellConfig, MeasuredRule, kpm_rule, oracle
 from cardl.marl.mappo import MAPPO, MappoConfig, dims_of
 
 REPO = Path(__file__).resolve().parents[2]
@@ -157,7 +157,7 @@ def env_config(interface: Optional[str]):
 
 def references(interface: Optional[str]) -> Dict[str, Callable]:
     """B0–B3 e, com um teto por célula, a regra fixa sobre o mesmo KPM e o limite superior de uma janela."""
-    return {**BASELINES, **({"REGRA_KPM": kpm_rule, "LIMITE": oracle} if interface == CELULA_V3 else {})}
+    return {**BASELINES, **({"REGRA_KPM": kpm_rule, "REGRA_MEDIDA": MeasuredRule(), "LIMITE": oracle} if interface == CELULA_V3 else {})}
 
 
 def set_determinism(seed: int) -> None:

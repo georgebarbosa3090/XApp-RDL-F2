@@ -9,7 +9,8 @@ from src.conflict_types import ConflictEvent, ConflictSeverity, ConflictType, XA
 from cardl.engine import CARDLReasoning
 from cardl.families import A, FamilyRegistry
 from cardl.marl.env import ACTION_DIM, MOTOR_V2, N_AGENTS, SLOTS, Proposal, canonical_order
-from cardl.marl.env_celula import CELULA_V3, OBS_DIM_V3, CellCapEnv, CellConfig, cell_observation, kpm_rule, oracle
+from cardl.marl.env_celula import (CELULA_V3, OBS_DIM_V3, CapHistory, CellCapEnv, CellConfig, MeasuredRule, cell_observation,
+                                   kpm_rule, oracle, slice_kpm)
 from cardl.marl.mappo import MAPPO, MappoConfig, dims_of
 from cardl.marl.train import evaluate, greedy_policy
 
@@ -192,3 +193,86 @@ def test_the_rule_obeys_the_same_scope_and_fallbacks_as_the_model():
     assert eng.last_decision.source == "H_RDL" and "A1" in eng.last_decision.reason
     with pytest.raises(ValueError):
         eng.use_family_a("outra")
+
+
+# S8D no RIC real, semente 17902 (pré-registro 15 da Fase 1): teto -> (uso de PRB, vazão da eMBB, vazão da URLLC)
+S8D = {35.0: (0.39, 71.0, 44.0), 80.0: (0.63, 133.2, 34.8), 90.0: (0.62, 134.4, 18.3)}
+
+
+def _s8d_kpm(t, cap, quota=None):
+    util, embb, urllc = S8D[cap]
+    return {"t": t, "cells": [{"gnb": 0, "cell_id": 1, "prb_util": util, "prb_quota": cap if quota is None else quota}],
+            "ues": [{"ue": 1, "cell_id": 1, "connected": True, "sst": 1, "thp_mbps": embb, "delay_ms": 4.0},
+                    {"ue": 2, "cell_id": 1, "connected": True, "sst": 2, "thp_mbps": urllc, "delay_ms": 4.0}]}
+
+
+def _engine(decider):
+    eng = CARDLReasoning.__new__(CARDLReasoning)
+    eng.policy, eng.min_confidence, eng.families, eng._family, eng.closed_loop_offered = None, 0.5, FamilyRegistry(), A, {}
+    eng.use_family_a(decider)
+    return eng
+
+
+def _in_force(eng, cap):
+    vigor = None if cap is None else SimpleNamespace(value=cap, action_id="em-vigor")
+    eng.committed_lookup = lambda node, alvo: vigor
+
+
+@pytest.mark.parametrize("decider, expected", [
+    ("regra", 90.0),            # o defeito: 18 Mb/s com 10 % dos PRBs parece folga pela eficiência média da célula
+    ("regra_medida", 40.0),     # com 65 % dos PRBs a URLLC já tinha recebido 44 Mb/s
+])
+def test_measured_caps_fix_the_s8d_decision(decider, expected):
+    eng = _engine(decider)
+    for t, cap in ((3.0, 35.0), (5.0, 80.0), (6.0, 90.0)):
+        _in_force(eng, cap)
+        eng.observe_kpm(_s8d_kpm(t, cap), {1: 240.0, 2: 60.0})
+    res, rec = eng._resolve_by_mappo(ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, [_prb("isac_radar", 40, 85)]))
+    assert res.winning_actions[0].value == expected
+    assert rec.source == {"regra": "REGRA_KPM", "regra_medida": "REGRA_MEDIDA"}[decider]
+
+
+def test_only_windows_measured_with_the_cap_in_force_are_kept():
+    eng, offered = _engine("regra_medida"), {1: 240.0, 2: 60.0}
+    _in_force(eng, None)
+    eng.observe_kpm(_s8d_kpm(1.0, 35.0), offered)                       # nenhum teto confirmado
+    _in_force(eng, 80.0)
+    eng.observe_kpm(_s8d_kpm(2.0, 35.0), offered)                       # a janela ainda foi medida com 35 %
+    assert eng.cap_history.measured(0, slice_kpm(_s8d_kpm(2.0, 35.0), offered, 0)) == {}
+    eng.observe_kpm(_s8d_kpm(3.0, 80.0), {2: 60.0})                     # UE sem oferta conhecida: não derruba a janela
+    eng.observe_kpm(_s8d_kpm(4.0, 80.0), offered)
+    assert eng.cap_history.measured(0, slice_kpm(_s8d_kpm(4.0, 80.0), offered, 0)) == {80.0: (133.2, 34.8)}
+
+
+def test_measurements_expire_with_load_time_and_a_new_simulation():
+    h, s = CapHistory(max_age_s=30.0), slice_kpm(_s8d_kpm(0.0, 35.0), {1: 240.0, 2: 60.0}, 0)
+    outra = slice_kpm(_s8d_kpm(0.0, 35.0), {1: 120.0, 2: 60.0}, 0)
+    h.record(0, 3.0, 35.0, s)
+    assert set(h.measured(0, s)) == {35.0} and h.measured(0, outra) == {} and h.measured(1, s) == {}
+    h.record(0, 33.0, 80.0, s)
+    assert set(h.measured(0, s)) == {35.0, 80.0}
+    h.record(0, 34.0, 80.0, s)
+    assert set(h.measured(0, s)) == {80.0}
+    h.record(0, 2.0, 90.0, s)                                           # o relógio voltou
+    assert set(h.measured(0, s)) == {90.0}
+
+
+def test_the_measured_rule_in_the_engine_is_the_one_of_the_environment():
+    checked = 0
+    for seed in range(1, 9):
+        env, rule, eng = CellCapEnv(seed=seed), MeasuredRule(), _engine("regra_medida")
+        env.reset(seed=seed)
+        for _ in range(CellConfig().steps_per_episode - 1):
+            expected = rule(env)
+            eng.committed_lookup = lambda node, alvo, caps=tuple(env.caps): (
+                None if caps[int(node[-1])] is None else SimpleNamespace(value=caps[int(node[-1])], action_id="em-vigor"))
+            eng.observe_kpm(env.kpm, env.offered)
+            for a in range(N_AGENTS):
+                if env.contested(a):
+                    actions = [XAppAction(xapp_id=p.xapp_id, node_id=f"gnb_{a}", parameter="PRB_QUOTA", value=p.value,
+                                          priority=p.priority) for p in reversed(env.proposals[a])]
+                    res, _ = eng._resolve_by_mappo(ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, actions))
+                    assert res.winning_actions[0].value == env.options(a)[expected[a]]
+                    checked += 1
+            env.step(expected)
+    assert checked > 20

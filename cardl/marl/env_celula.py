@@ -38,12 +38,14 @@ DIMS_V3 = {"obs": OBS_DIM_V3, "global": GLOBAL_DIM_V3, "actions": ACTION_DIM, "a
 # ---------------------------------------------------------------------- observação (treino e motor)
 def slice_kpm(kpm: Dict[str, Any], offered: Dict[Any, float], gnb: int) -> Dict[str, Any]:
     """Vazão, oferta e atraso da eMBB e das demais fatias da célula, do KPM que a Fase 1 entrega ao raciocínio. Sem a
-    célula, o uso de PRB ou a oferta de um UE, erro: o motor volta à RDL-N1 em vez de supor valores."""
+    célula, o uso de PRB ou a oferta de um UE, erro: o motor volta à RDL-N1 em vez de supor valores. ``carga`` identifica
+    os UEs da célula e as ofertas deles: medidas de cargas diferentes não se comparam (``CapHistory``)."""
     cell = next((c for c in kpm.get("cells") or [] if int(c["gnb"]) == int(gnb)), None)
     if cell is None or cell.get("prb_util") is None:
         raise RuntimeError(f"KPM sem a célula gnb_{gnb} ou sem o uso de PRB dela")
     off = {int(k): float(v) for k, v in (offered or {}).items()}
     out: Dict[str, Any] = {"util": float(cell["prb_util"]), "embb": [0.0, 0.0, 0.0], "outra": [0.0, 0.0, 0.0]}
+    load = []
     for u in kpm.get("ues") or []:
         if not u.get("connected", True) or u.get("cell_id") != cell["cell_id"]:
             continue
@@ -53,7 +55,33 @@ def slice_kpm(kpm: Dict[str, Any], offered: Dict[Any, float], gnb: int) -> Dict[
         s[0] += float(u.get("thp_mbps") or 0.0)
         s[1] += off[int(u["ue"])]
         s[2] = max(s[2], float(u.get("delay_ms") or 0.0))
+        load.append((int(u["ue"]), int(u["sst"]), off[int(u["ue"])]))
+    out["carga"] = tuple(sorted(load))
     return out
+
+
+class CapHistory:
+    """O que cada fatia recebeu com cada teto que já esteve em vigor, por célula: a última janela medida de cada teto.
+
+    A medida só vale para a mesma carga (``slice_kpm``) e por ``max_age_s`` segundos, porque o canal muda."""
+
+    def __init__(self, max_age_s: float = 30.0):
+        self.max_age_s = float(max_age_s)
+        self._cells: Dict[int, Dict[float, Tuple[float, Any, Tuple[float, float]]]] = {}
+        self._last: Dict[int, float] = {}
+
+    def record(self, gnb: int, t: float, cap: Optional[float], s: Dict[str, Any]) -> None:
+        if t < self._last.get(gnb, t):                 # o relógio voltou: outra simulação
+            self._cells.pop(gnb, None)
+        self._last[gnb] = t
+        if cap is not None and s["embb"][0] + s["outra"][0] > 0:
+            self._cells.setdefault(gnb, {})[float(cap)] = (t, s["carga"], (s["embb"][0], s["outra"][0]))
+
+    def measured(self, gnb: int, s: Dict[str, Any]) -> Dict[float, Tuple[float, float]]:
+        """Teto -> (vazão da eMBB, vazão das demais), das medidas ainda válidas para a carga atual."""
+        now = self._last.get(gnb, 0.0)
+        return {cap: thp for cap, (t, load, thp) in self._cells.get(gnb, {}).items()
+                if load == s["carga"] and now - t <= self.max_age_s}
 
 
 def cell_observation(proposals: Sequence[Any], cap_in_force: Optional[float], kpm: Dict[str, Any],
@@ -81,25 +109,40 @@ def cell_observation(proposals: Sequence[Any], cap_in_force: Optional[float], kp
 
 
 def rule_choice(options: Dict[int, Optional[float]], priorities: Dict[int, int], cap_in_force: Optional[float],
-                s: Dict[str, Any], critical_weight: float = 0.6) -> int:
+                s: Dict[str, Any], critical_weight: float = 0.6,
+                measured: Optional[Dict[float, Tuple[float, float]]] = None) -> int:
     """Regra fixa sobre o KPM por fatia (``slice_kpm``): estima a vazão de cada fatia em cada opção por cota × eficiência
     medida, até a oferta (ou até a vazão medida, se a fatia não enche a cota), e fica com a melhor satisfação ponderada. No
     empate, mantém o teto em vigor. Sem vazão medida na célula, fica com a maior prioridade.
 
-    ``options``: posição da ação -> teto que ela deixa (``SLOTS``: manter). O ambiente e o motor usam esta função."""
+    ``options``: posição da ação -> teto que ela deixa (``SLOTS``: manter). O ambiente e o motor usam esta função.
+
+    ``measured`` (``CapHistory.measured``): vazões já medidas com outros tetos. Entre dois tetos medidos, a estimativa é a
+    reta entre eles; fora da faixa medida, é a de cota × eficiência, sem passar do que foi medido: com mais cota uma
+    fatia não recebe menos, nem com menos cota recebe mais. Sem ``measured``, nada muda. A eficiência média da célula erra
+    quando as fatias têm eficiências diferentes (no NORI, um feixe por direção de UE)."""
     total, cap = s["embb"][0] + s["outra"][0], cap_in_force
     if total <= 0 or len(options) == 1:
         return max(options, key=lambda k: priorities[k] if k < SLOTS else -1)
     eff = total / (100.0 * s["util"])
 
+    def bounded(i: int, share: float, estimate: float) -> float:
+        points = sorted((c if i == 0 else 100.0 - c, thp[i]) for c, thp in (measured or {}).items())
+        below = max((p for p in points if p[0] <= share), default=None)
+        above = min((p for p in points if p[0] >= share), default=None)
+        if below and above:
+            (x0, y0), (x1, y1) = below, above
+            return y0 if x1 == x0 else y0 + (y1 - y0) * (share - x0) / (x1 - x0)
+        return max(estimate, below[1]) if below else min(estimate, above[1]) if above else estimate
+
     def value(v: float) -> float:
         score = 0.0
-        for (thp, off, _), share, now, w in zip((s["embb"], s["outra"]), (v, 100.0 - v),
-                                                (cap or 100.0, 100.0 - cap if cap is not None else 100.0),
-                                                (1.0 - critical_weight, critical_weight)):
+        for i, ((thp, off, _), share, now, w) in enumerate(zip((s["embb"], s["outra"]), (v, 100.0 - v),
+                                                               (cap or 100.0, 100.0 - cap if cap is not None else 100.0),
+                                                               (1.0 - critical_weight, critical_weight))):
             if off > 0:
                 slack = thp < 0.8 * now * eff and thp < 0.95 * off
-                score += w * min(thp if slack else off, share * eff) / off
+                score += w * min(off, bounded(i, share, min(thp if slack else off, share * eff))) / off
         return score
     return max(options, key=lambda k: (round(value(options[k]), 3), k == SLOTS))
 
@@ -345,6 +388,22 @@ def kpm_rule(env: CellCapEnv) -> List[int]:
         priorities = {k: env.proposals[c][k].priority for k in opts if k < SLOTS}
         out.append(rule_choice(opts, priorities, env.caps[c], slice_kpm(env.kpm, env.offered, c), env.config.critical_weight))
     return out
+
+
+class MeasuredRule:
+    """``kpm_rule`` com a memória das vazões medidas em cada teto (``CapHistory``). Precisa ver todas as janelas."""
+
+    def __init__(self, max_age_s: float = 30.0):
+        self.history = CapHistory(max_age_s)
+
+    def __call__(self, env: CellCapEnv) -> List[int]:
+        out = []
+        for c in range(N_AGENTS):
+            s, opts = slice_kpm(env.kpm, env.offered, c), env.options(c)
+            self.history.record(c, env.kpm["t"], env.caps[c], s)
+            priorities = {k: env.proposals[c][k].priority for k in opts if k < SLOTS}
+            out.append(rule_choice(opts, priorities, env.caps[c], s, env.config.critical_weight, self.history.measured(c, s)))
+        return out
 
 
 def oracle(env: CellCapEnv) -> List[int]:

@@ -326,3 +326,46 @@ Descrição: satisfação ponderada média, de `experiments/s8_tres_bracos/resul
 - O ambiente é um modelo simples da célula, não a RAN: sem interferência entre células, sem mobilidade e sem a histerese do Safety Guard.
 - A oferta por UE vem do arquivo do cenário. Numa rede real, teria de ser estimada.
 - A ocupação da cota supõe a mesma eficiência de rádio nas duas fatias, como fazem as xApps da Fase 1.
+
+## 9. Regra fixa com as vazões já medidas (2026-12-17)
+
+**Em resumo.** A regra em uso erra quando as fatias têm eficiências de rádio diferentes, como na S8D. A versão nova, `CARDL_FAMILIA_A=regra_medida`, usa o que cada fatia já recebeu com outros tetos. Nas execuções gravadas ela corrige o erro, e no ambiente de treino empata com a regra atual. **Não está em uso e ainda não foi testada no RIC real.**
+
+**O defeito.** Na S8D, semente 17902, a URLLC tinha 10 % dos PRBs e recebia 18 Mb/s dos 60 oferecidos. A regra divide a vazão da célula pelo uso de PRB e espera cerca de 25 Mb/s dessa cota. Como 18 é menos de 80 % disso, conclui que a fatia tem folga e que mais PRBs não ajudariam, e mantém 90 %. A média da célula não serve aqui: no NORI, cada direção de UE é um feixe, e os feixes dividem o tempo. Três segundos antes, com 65 % dos PRBs, a mesma fatia tinha recebido 44 Mb/s.
+
+**A correção** (`CapHistory` e `rule_choice`, em `cardl/marl/env_celula.py`):
+
+- a cada janela, o motor guarda a vazão da eMBB e a das demais fatias com o teto em vigor;
+- entre dois tetos já medidos, a estimativa é a reta entre as medidas;
+- fora da faixa medida, continua a conta de cota × eficiência, limitada pela medida mais próxima: com mais cota uma fatia não recebe menos;
+- uma medida vale por 30 s e só para os mesmos UEs com a mesma oferta. Janela medida com um teto diferente do confirmado não entra.
+
+A `regra` não mudou. O registro da decisão traz `REGRA_MEDIDA` como origem, para não misturar as duas.
+
+**Nas execuções gravadas.** As 60 execuções do pré-registro 15 foram refeitas no motor, janela a janela. As 69 disputas que a regra decidiu saíram iguais às gravadas, o que confirma a reconstrução.
+
+| Carga | Disputas na RDL-N2 | Com todas as opções medidas | `regra` fica com a melhor | `regra_medida` fica com a melhor |
+| :-- | --: | --: | --: | --: |
+| S8 | 10 | 10 | 10 | 10 |
+| S8B | 40 | 40 | 40 | 40 |
+| S8C | 70 | 70 | 65 | 70 |
+| S8D | 35 | 21 | 3 | 19 |
+
+Descrição: disputas dos braços da regra e do modelo, em `experiments/closed_loop/reavaliacao_regra_s8.json`. A nota de cada opção é a satisfação ponderada média medida com aquele teto, na mesma carga e semente. "Fica com a melhor" aceita diferença de até 0,02.
+
+- **S8D, sementes 17902, 17904 e 17905:** em t = 6 s, a regra mantém 90 % e a versão nova passa a 40 %. As notas medidas são 0,41, 0,40 e 0,47 com 90 %, e 0,57, 0,61 e 0,62 com 40 %.
+- **Os 2 erros que restam** são em t = 36 s, nas sementes 17902 e 17904, quando a medida de 35 % já venceu. Com a versão nova em uso, a troca teria sido feita em t = 6 s.
+- **S8D, semente 17901:** a versão nova trocaria 73 % por 40 % em t = 6 s. O teto de 40 % nunca foi medido nessa semente, então o efeito é desconhecido. Com 35 % a nota foi 0,81, igual à de 80 %, o teto a que a regra chegou depois.
+
+**No ambiente de treino**, em 1.000 episódios (10201 a 11200), as duas regras empatam: diferença de 0,01 na recompensa (IC 95 %: −0,04 a 0,07). A violação evitável foi de 0,6 % contra 0,9 %, e a versão nova troca de teto um pouco mais (0,143 contra 0,129 por janela).
+
+```bash
+python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_* --episodios 1000 --out experiments/closed_loop/reavaliacao_regra_s8.json
+```
+
+**Limites.**
+
+- O defeito foi visto nestas mesmas execuções. O resultado mostra que a correção faz o que deveria, mas não a aprova. Falta um teste no RIC real com sementes novas e critério fixado antes.
+- A rede não foi simulada de novo. Depois da primeira escolha diferente, as propostas das xApps também mudariam.
+- Se um teto parecido nunca esteve em vigor, não há medida, e vale a conta antiga.
+- Estes cálculos e a suíte de testes (93 testes) usaram o armazenamento em memória do `ricsdl`, e não o DBaaS do cluster.
