@@ -318,7 +318,7 @@ Descrição: satisfação ponderada média, de `experiments/s8_tres_bracos/resul
 
 - **S8B:** o modelo manteve 79 % e perdeu da regra, como previsto.
 - **S8D:** o modelo teve a melhor média, mas sem o mesmo sinal nas cinco sementes, o que o critério exige. Em duas sementes, a regra manteve 90 % com a URLLC mal atendida, e o modelo baixou para 40 %.
-- **Decisão do autor (2026-12-17):** a regra fixa entra em uso no lugar do modelo antigo (`bbbef58d…`), pelo valor `rdl.familiaA: regra` do Helm da Fase 1. Os trechos das §1 a §7 que falam em "modelo em uso" descrevem a situação até essa data.
+- **Decisão do autor (2026-12-17):** a regra fixa entra em uso no lugar do modelo antigo (`bbbef58d…`), pelo valor `rdl.familiaA: regra` do Helm da Fase 1. No mesmo dia, foi trocada pela versão com medidas (§9). Os trechos das §1 a §7 que falam em "modelo em uso" descrevem a situação até essa data.
 - **O ambiente de treino não tem feixes.** A regra também não os considera. Um próximo ambiente deveria incluir esse efeito.
 
 **Limites.**
@@ -329,7 +329,7 @@ Descrição: satisfação ponderada média, de `experiments/s8_tres_bracos/resul
 
 ## 9. Regra fixa com as vazões já medidas (2026-12-17)
 
-**Em resumo.** A regra em uso erra quando as fatias têm eficiências de rádio diferentes, como na S8D. A versão nova, `CARDL_FAMILIA_A=regra_medida`, usa o que cada fatia já recebeu com outros tetos. Nas execuções gravadas ela corrige o erro, e no ambiente de treino empata com a regra atual. **Não está em uso e ainda não foi testada no RIC real.**
+**Em resumo.** A regra da §8 erra quando as fatias têm eficiências de rádio diferentes, como na S8D. A versão nova, `CARDL_FAMILIA_A=regra_medida`, usa o que cada fatia já recebeu com outros tetos. Nas execuções gravadas ela corrige o erro, e no ambiente de treino empata com a anterior. No RIC real, foi melhor na S8D e na S8E, sem piorar outra carga. **Em uso desde 2026-12-17, por decisão do autor** (`rdl.familiaA: regra_medida` no Helm da Fase 1). Nesta seção, "regra atual" é a da §8.
 
 **O defeito.** Na S8D, semente 17902, a URLLC tinha 10 % dos PRBs e recebia 18 Mb/s dos 60 oferecidos. A regra divide a vazão da célula pelo uso de PRB e espera cerca de 25 Mb/s dessa cota. Como 18 é menos de 80 % disso, conclui que a fatia tem folga e que mais PRBs não ajudariam, e mantém 90 %. A média da célula não serve aqui: no NORI, cada direção de UE é um feixe, e os feixes dividem o tempo. Três segundos antes, com 65 % dos PRBs, a mesma fatia tinha recebido 44 Mb/s.
 
@@ -365,7 +365,7 @@ python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_*
 
 **Limites.**
 
-- O defeito foi visto nestas mesmas execuções. O resultado mostra que a correção faz o que deveria, mas não a aprova. O teste no RIC real, com sementes novas, uma carga nova (S8E) e critério fixado antes, é o pré-registro 16 da Fase 1, braço `N12RM`. Rodou em 2026-12-17: a regra com medidas foi melhor na S8D (+0,12) e na S8E (+0,09) e não piorou nenhuma carga. O critério é propor a troca, que depende do autor. O ganho vai para a URLLC; a eMBB perdeu de 36 a 38 % nessas duas cargas. Uma das 50 execuções foi repetida fora do previsto, com registro.
+- O defeito foi visto nestas mesmas execuções. O resultado mostra que a correção faz o que deveria, mas não a aprova. O teste no RIC real, com sementes novas, uma carga nova (S8E) e critério fixado antes, é o pré-registro 16 da Fase 1, braço `N12RM`. Rodou em 2026-12-17: a regra com medidas foi melhor na S8D (+0,12) e na S8E (+0,09) e não piorou nenhuma carga. O critério propôs a troca, e o autor a adotou no mesmo dia. O ganho vai para a URLLC; a eMBB perdeu de 36 a 38 % nessas duas cargas. Uma das 50 execuções foi repetida fora do previsto, com registro.
 - A rede não foi simulada de novo. Depois da primeira escolha diferente, as propostas das xApps também mudariam.
 - Se um teto parecido nunca esteve em vigor, não há medida, e vale a conta antiga.
 - Estes cálculos e a suíte de testes (93 testes) usaram o armazenamento em memória do `ricsdl`, e não o DBaaS do cluster.
