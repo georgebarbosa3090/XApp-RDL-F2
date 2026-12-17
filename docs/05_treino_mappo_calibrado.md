@@ -365,7 +365,7 @@ python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_*
 
 **Limites.**
 
-- O defeito foi visto nestas mesmas execuções. O resultado mostra que a correção faz o que deveria, mas não a aprova. Falta o teste no RIC real, com sementes novas, uma carga nova e critério fixado antes: é o pré-registro 16 da Fase 1, braço `N12RM`, ainda não rodado.
+- O defeito foi visto nestas mesmas execuções. O resultado mostra que a correção faz o que deveria, mas não a aprova. O teste no RIC real, com sementes novas, uma carga nova (S8E) e critério fixado antes, é o pré-registro 16 da Fase 1, braço `N12RM`. Rodou em 2026-12-17: a regra com medidas foi melhor na S8D (+0,12) e na S8E (+0,09) e não piorou nenhuma carga. O critério é propor a troca, que depende do autor. O ganho vai para a URLLC; a eMBB perdeu de 36 a 38 % nessas duas cargas. Uma das 50 execuções foi repetida fora do previsto, com registro.
 - A rede não foi simulada de novo. Depois da primeira escolha diferente, as propostas das xApps também mudariam.
 - Se um teto parecido nunca esteve em vigor, não há medida, e vale a conta antiga.
 - Estes cálculos e a suíte de testes (93 testes) usaram o armazenamento em memória do `ricsdl`, e não o DBaaS do cluster.

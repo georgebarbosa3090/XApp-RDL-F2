@@ -119,7 +119,7 @@ Na RDL-N2, o conflito volta à RDL-N1 (`CARDLReasoning`) quando:
 - o MAPPO escolhe uma posição sem candidata. No modelo em uso, o no-op é proibido no motor; nos checkpoints `motor-v2`, ele mantém o teto em vigor ([docs/05](05_treino_mappo_calibrado.md) §7);
 - a política A1 20002 desliga o MARL.
 
-Com `CARDL_FAMILIA_A=regra`, uma regra fixa sobre o KPM por fatia decide no lugar do modelo da família A, com o mesmo roteamento ([docs/05](05_treino_mappo_calibrado.md) §8). É o que a implantação da Fase 1 usa desde 2026-12-17. Com `CARDL_FAMILIA_A=regra_medida`, a mesma regra usa também as vazões já medidas com outros tetos; está fora de uso, à espera de teste no RIC real ([docs/05](05_treino_mappo_calibrado.md) §9). Sem a variável, o motor usa o modelo.
+Com `CARDL_FAMILIA_A=regra`, uma regra fixa sobre o KPM por fatia decide no lugar do modelo da família A, com o mesmo roteamento ([docs/05](05_treino_mappo_calibrado.md) §8). É o que a implantação da Fase 1 usa desde 2026-12-17. Com `CARDL_FAMILIA_A=regra_medida`, a mesma regra usa também as vazões já medidas com outros tetos; está fora de uso; no teste no RIC real foi melhor que a regra em uso, e a troca depende do autor ([docs/05](05_treino_mappo_calibrado.md) §9). Sem a variável, o motor usa o modelo.
 
 ## 4. Formulação: o CMDP da família A
 
