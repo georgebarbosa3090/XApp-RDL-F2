@@ -203,9 +203,9 @@ Descrição: uma candidata pode ter o maior teto e a maior prioridade, por isso 
 
 **Primeiro teste no RIC real (2026-12-16).** No S8 do NORI v3.00, com quatro xApps e cinco sementes, o modelo novo decidiu 35 disputas de PRB, todas mantendo o teto em vigor. As escolhas foram as mesmas da RDL-N1, e a vazão empatou. Os dois mantiveram um teto de 79 %, que rendeu 224,6 Mb/s no total, contra 278,0 Mb/s medidos com 35 %. O modelo não vê essa perda, porque não recebe a vazão nem a satisfação por fatia. Plano, desvios e resultado: pré-registro 14 da Fase 1.
 
-## 8. Retreino com KPM por fatia: plano (2026-12-16)
+## 8. Retreino com KPM por fatia (2026-12-16)
 
-**Em resumo.** O próximo modelo verá a vazão, a satisfação e a ocupação da cota de cada fatia, que faltavam no teste do S8 (§7). O código, o ambiente e o critério estão prontos, no ramo local `feat/mappo-a-kpm-por-fatia`. **O treino definitivo ainda não foi feito**, e o modelo em uso não muda.
+**Em resumo.** O próximo modelo verá a vazão, a satisfação e a ocupação da cota de cada fatia, que faltavam no teste do S8 (§7). No ambiente simulado, o modelo novo (`60e5f053…`) superou a RDL-N1 com folga e a regra fixa por pouco. Está **aprovado para um teste no RIC real**, mas ainda não em uso. O critério foi fixado antes do treino.
 
 **O que estava errado no ambiente das §1 e §7.** Cada fatia tinha um teto próprio, sem relação com o da outra. No RIC real há um teto por célula: a eMBB recebe `v` % dos PRBs e as demais fatias, `100 − v`. O ambiente não podia ensinar essa troca.
 
@@ -258,6 +258,34 @@ Descrição: `experiments/training_celula/ensaio.json`. O acerto é medido em 38
 - **O resultado varia com a semente.** A semente 2 foi barrada na validação, com 8,0 % de violação (limite de 5 %); a semente 1 teve 3,6 %. O treino definitivo pode não ter nenhum modelo aprovado.
 - **O modelo acerta menos que a regra fixa em cada disputa, mas recebe mais recompensa no episódio.** As duas medidas são diferentes: o acerto olha só a janela seguinte, sobre estados da trajetória da RDL-N1.
 - **Ajustes feitos nos ensaios.** Com uma recompensa única para as duas células, o modelo empatava com a RDL-N1 e perdia da regra fixa. O treino passou a usar recompensa por célula, descontada do melhor resultado possível com aquela carga, e a aprender só onde havia escolha (`MappoConfig.per_agent`). As faixas de eficiência, de uso por UE e de atraso foram alargadas para cobrir o S12 e o NORI. As sementes 9001–9200 foram vistas no primeiro ensaio e por isso saíram do teste.
+
+**Resultado do treino definitivo (2026-12-16): aprovado para um teste no RIC real.** Treinado no commit `21b40a1`, sem ajuste depois do plano. Os quatro itens do critério passaram na única aplicação. As três sementes foram elegíveis, e a escolhida foi a 103 (`60e5f053…`).
+
+| Semente | Violação evitável na validação (limite 5 %) | Recompensa na validação | Resultado |
+| :-: | --: | --: | :-- |
+| 101 | 2,1 % | 29,07 | elegível |
+| 102 | 2,7 % | 29,12 | elegível |
+| 103 | 3,3 % | 29,18 | **selecionada** |
+
+Descrição: `experiments/training_celula/selection.json`.
+
+Teste nos 1.000 episódios inéditos (9201–10200):
+
+| Política | Recompensa | Violação evitável | Outra fatia atendida | eMBB atendida | Acerto nas disputas em que a escolha importa |
+| :-- | --: | --: | --: | --: | --: |
+| **Modelo (semente 103)** | 28,60 | 1,6 % | 92,1 % | 75,7 % | 77,4 % |
+| Regra fixa com o mesmo KPM | 28,43 | 0,9 % | 93,3 % | 74,1 % | 88,6 % |
+| RDL-N1 | 27,91 | 11,7 % | 87,4 % | 77,9 % | 49,4 % |
+| B2 (maior prioridade) | 27,52 | 0,6 % | 92,3 % | 72,0 % | 50,9 % |
+| Melhor escolha possível em cada janela | 28,99 | 1,0 % | 93,5 % | 76,1 % | 100,0 % |
+
+Descrição: `experiments/training_celula/comparacao.json`. O acerto usa os 200 primeiros episódios.
+
+- **Sobre a RDL-N1, o ganho é claro:** 0,69 (IC 95 %: 0,53 a 0,86). A violação evitável cai de 11,7 % para 1,6 %. A RDL-N1 atende um pouco mais a eMBB, às custas da outra fatia.
+- **Sobre a regra fixa, o ganho é pequeno:** 0,17 (IC 95 %: 0,01 a 0,33), ou 0,6 % da recompensa. O intervalo quase toca o zero. A regra viola menos e acerta mais em cada disputa. A maior parte do ganho sobre a RDL-N1 vem de enxergar o KPM por fatia, e não do aprendizado.
+- **No S8 gravado,** trocou 79 % por 40 % nas 70 disputas, com confiança mínima de 89,8 %. São 70 repetições do mesmo caso, já visto nos ensaios: confirmam que o modelo lê o KPM do RIC real, e não que generaliza.
+
+O modelo **não foi posto em uso**: `experiments/training/selection.json` não mudou. O teste no RIC real deve incluir a regra fixa como terceiro braço, além da RDL-N1 e do modelo.
 
 **Limites.**
 
