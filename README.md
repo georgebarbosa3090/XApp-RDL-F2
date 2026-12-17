@@ -29,7 +29,7 @@ A Fase 2 não copia o núcleo: depende do pacote da Fase 1, fixado por commit, e
 | Item | Situação |
 | :-- | :-- |
 | Decisor da família A em uso | regra fixa sobre o KPM por fatia (`CARDL_FAMILIA_A=regra`), desde 2026-12-17 ([docs/05](docs/05_treino_mappo_calibrado.md) §8) |
-| Correção da regra, fora de uso | `CARDL_FAMILIA_A=regra_medida`: usa as vazões já medidas com outros tetos. Corrige a S8D nas execuções gravadas; falta o teste no RIC real ([docs/05](docs/05_treino_mappo_calibrado.md) §9) |
+| Correção da regra, fora de uso | `CARDL_FAMILIA_A=regra_medida`: usa as vazões já medidas com outros tetos. No RIC real, melhor que a regra em uso na S8D e na S8E, sem piorar outra carga; a troca depende do autor ([docs/05](docs/05_treino_mappo_calibrado.md) §9) |
 | Modelo selecionado, fora de uso na implantação | semente 101, checkpoint `bbbef58d…`, retreinado com o SDL real em 2026-12-14 ([docs/05](docs/05_treino_mappo_calibrado.md)) |
 | Escopo | só disputa direta de teto de PRB (família A); os demais conflitos voltam à RDL-N1 |
 | No ambiente calibrado | recompensa 69,10 contra 67,05 da RDL-N1, com 1,9 % de violação do SLA crítico (limite de 5 %). O ambiente é substituto, não RAN |
