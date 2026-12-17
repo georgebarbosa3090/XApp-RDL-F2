@@ -139,3 +139,56 @@ def test_the_kpm_rule_only_sees_what_the_model_sees():
 def test_cell_without_kpm_raises():
     with pytest.raises(RuntimeError):
         cell_observation([], None, {"cells": [], "ues": []}, {}, 0)
+
+
+def test_the_rule_in_the_engine_is_the_rule_of_the_environment():
+    """Mesma escolha, nos mesmos estados, com as ações chegando em outra ordem; sem checkpoint e sem modelo."""
+    assert sum(_check_rule_episode(seed) for seed in range(1, 9)) > 20
+
+
+def _check_rule_episode(seed):
+    env = CellCapEnv(seed=seed)
+    env.reset(seed=seed)
+    checked = 0
+    for _ in range(CellConfig().steps_per_episode - 1):
+        expected = kpm_rule(env)
+        for a in range(N_AGENTS):
+            props = env.proposals[a]
+            if not env.contested(a):                                    # sem disputa, o raciocínio não é chamado
+                continue
+            eng = CARDLReasoning.__new__(CARDLReasoning)
+            eng.policy, eng.min_confidence, eng.families, eng._family = None, 0.5, FamilyRegistry(), A
+            eng.use_family_a("regra")
+            cap = env.caps[a]
+            vigor = None if cap is None else SimpleNamespace(value=cap, action_id="em-vigor")
+            eng.committed_lookup = lambda node, alvo, vigor=vigor: vigor
+            eng.observe_kpm(env.kpm, env.offered)
+            actions = [XAppAction(xapp_id=p.xapp_id, node_id=f"gnb_{a}", parameter="PRB_QUOTA", value=p.value,
+                                  priority=p.priority) for p in reversed(props)]
+            res, rec = eng._resolve_by_mappo(ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, actions))
+            assert rec.source == "REGRA_KPM"
+            assert res.winning_actions[0].value == env.options(a)[expected[a]]
+            checked += 1
+        env.step(expected)
+    return checked
+
+
+def test_the_rule_obeys_the_same_scope_and_fallbacks_as_the_model():
+    from tests.sdl_real import novo_sdl
+    eng = CARDLReasoning(novo_sdl(), time_budget_ms=10_000)
+    conflict = ConflictEvent(ConflictType.DIRECT, ConflictSeverity.HIGH, [_prb("a", 40, 85), _prb("b", 80, 90)])
+    assert eng.resolve(conflict).winning_actions and eng.last_decision.reason == "sem checkpoint"
+    eng.use_family_a("regra")
+    assert eng.resolve(conflict).winning_actions and eng.last_decision.reason == "sem KPM por fatia da janela"
+    kpm = {"cells": [{"gnb": 0, "cell_id": 1, "prb_util": 0.52}],
+           "ues": [{"ue": 1, "cell_id": 1, "connected": True, "sst": 1, "thp_mbps": 147.5, "delay_ms": 2.0},
+                   {"ue": 2, "cell_id": 1, "connected": True, "sst": 2, "thp_mbps": 77.2, "delay_ms": 2.0}]}
+    eng.observe_kpm(kpm, {1: 300.0, 2: 300.0})
+    eng.committed_lookup = lambda node, alvo: SimpleNamespace(value=79.0, action_id="em-vigor")      # o S8 do NORI
+    res = eng.resolve(conflict)
+    assert eng.last_decision.source == "REGRA_KPM" and res.winning_actions[0].value == 40
+    eng.apply_model_policy({"marl_enabled": False})                     # a A1 20002 desliga a regra também
+    eng.resolve(conflict)
+    assert eng.last_decision.source == "H_RDL" and "A1" in eng.last_decision.reason
+    with pytest.raises(ValueError):
+        eng.use_family_a("outra")

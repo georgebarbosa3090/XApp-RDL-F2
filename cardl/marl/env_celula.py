@@ -80,6 +80,30 @@ def cell_observation(proposals: Sequence[Any], cap_in_force: Optional[float], kp
     return obs
 
 
+def rule_choice(options: Dict[int, Optional[float]], priorities: Dict[int, int], cap_in_force: Optional[float],
+                s: Dict[str, Any], critical_weight: float = 0.6) -> int:
+    """Regra fixa sobre o KPM por fatia (``slice_kpm``): estima a vazão de cada fatia em cada opção por cota × eficiência
+    medida, até a oferta (ou até a vazão medida, se a fatia não enche a cota), e fica com a melhor satisfação ponderada. No
+    empate, mantém o teto em vigor. Sem vazão medida na célula, fica com a maior prioridade.
+
+    ``options``: posição da ação -> teto que ela deixa (``SLOTS``: manter). O ambiente e o motor usam esta função."""
+    total, cap = s["embb"][0] + s["outra"][0], cap_in_force
+    if total <= 0 or len(options) == 1:
+        return max(options, key=lambda k: priorities[k] if k < SLOTS else -1)
+    eff = total / (100.0 * s["util"])
+
+    def value(v: float) -> float:
+        score = 0.0
+        for (thp, off, _), share, now, w in zip((s["embb"], s["outra"]), (v, 100.0 - v),
+                                                (cap or 100.0, 100.0 - cap if cap is not None else 100.0),
+                                                (1.0 - critical_weight, critical_weight)):
+            if off > 0:
+                slack = thp < 0.8 * now * eff and thp < 0.95 * off
+                score += w * min(thp if slack else off, share * eff) / off
+        return score
+    return max(options, key=lambda k: (round(value(options[k]), 3), k == SLOTS))
+
+
 # ---------------------------------------------------------------------- ambiente
 @dataclass
 class CellConfig:
@@ -314,26 +338,12 @@ class CellCapEnv(CalibratedSliceEnv):
 
 # ---------------------------------------------------------------------- referências só deste ambiente
 def kpm_rule(env: CellCapEnv) -> List[int]:
-    """Regra fixa com a mesma observação do modelo, sem aprendizado: estima a vazão de cada fatia em cada opção por
-    cota × eficiência medida, até a oferta (ou até a vazão medida, se a fatia não enche a cota), e fica com a melhor."""
+    """Regra fixa com a mesma observação do modelo, sem aprendizado (``rule_choice``, a mesma do motor)."""
     out = []
     for c in range(N_AGENTS):
-        s, opts = slice_kpm(env.kpm, env.offered, c), env.options(c)
-        total, cap = s["embb"][0] + s["outra"][0], env.caps[c]
-        if total <= 0 or len(opts) == 1:
-            out.append(max(opts, key=lambda k: env.proposals[c][k].priority if k < SLOTS else -1))
-            continue
-        eff = total / (100.0 * s["util"])
-
-        def value(v: float) -> float:
-            score, weights = 0.0, (1.0 - env.config.critical_weight, env.config.critical_weight)
-            for (thp, off, _), share, now, w in zip((s["embb"], s["outra"]), (v, 100.0 - v),
-                                                    (cap or 100.0, 100.0 - cap if cap is not None else 100.0), weights):
-                if off > 0:
-                    slack = thp < 0.8 * now * eff and thp < 0.95 * off
-                    score += w * min(thp if slack else off, share * eff) / off
-            return score
-        out.append(max(opts, key=lambda k: (round(value(opts[k]), 3), k == SLOTS)))
+        opts = env.options(c)
+        priorities = {k: env.proposals[c][k].priority for k in opts if k < SLOTS}
+        out.append(rule_choice(opts, priorities, env.caps[c], slice_kpm(env.kpm, env.offered, c), env.config.critical_weight))
     return out
 
 

@@ -287,6 +287,22 @@ Descrição: `experiments/training_celula/comparacao.json`. O acerto usa os 200 
 
 O modelo **não foi posto em uso**: `experiments/training/selection.json` não mudou. O teste no RIC real deve incluir a regra fixa como terceiro braço, além da RDL-N1 e do modelo.
 
+**Teste no RIC real: preparado, não executado.** A regra fixa entrou no motor (`CARDL_FAMILIA_A=regra`), com o mesmo roteador, o mesmo KPM e as mesmas reservas do modelo. É a mesma função do ambiente (`rule_choice`), e um teste confere que os dois fazem a mesma escolha. O padrão continua sendo o modelo. O desenho e o critério estão no pré-registro 15 da Fase 1.
+
+**Previsão para o S8** (`experiments/closed_loop/prever_s8.py`, com os parâmetros de fábrica das xApps e o roteador da RDL):
+
+| Carga | RDL-N1 (`B3`) | Regra fixa (`N12R`) | Modelo (`N12`) | Melhor possível |
+| :-- | --: | --: | --: | --: |
+| S8 | 0,34 (teto 81 %) | 0,48 (teto 40 %) | 0,48 (teto 40 %) | 0,49 (teto 40 %) |
+| S8B | 0,62 (teto 81 %) | 0,78 (teto 40 %) | 0,62 (teto 81 %) | 0,80 (teto 40 %) |
+| S8C | 0,99 (teto 65 %) | 0,99 (teto 65 %) | 0,99 (teto 65 %) | 1,00 (teto 80 %) |
+
+Descrição: satisfação ponderada e o teto que fica mais tempo em vigor, em `experiments/closed_loop/previsao_s8_tres_bracos.json`. S8: URLLC com 300 Mb/s; S8B: com 100 Mb/s; S8C: três UEs eMBB de 80 Mb/s e URLLC de 60 Mb/s.
+
+- Em 108 cargas do S8, a regra superou a RDL-N1 em 14 e o modelo em 11, sem perder em nenhuma. **O modelo não superou a regra em nenhuma carga** e perdeu em 3.
+- O modelo só troca o teto quando a URLLC está muito mal atendida. Com 26 % de atendimento (S8), troca; com 70 % (S8B), mantém o teto alto, embora baixar fosse melhor.
+- O ganho sobre a regra no teste de 1.000 episódios vem de cargas e propostas sorteadas, que o S8 não reproduz.
+
 **Limites.**
 
 - O ambiente é um modelo simples da célula, não a RAN: sem interferência entre células, sem mobilidade e sem a histerese do Safety Guard.
