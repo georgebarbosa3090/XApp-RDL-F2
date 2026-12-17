@@ -20,7 +20,7 @@ Descrição: o limiar 1,8 é o valor que a própria fórmula da Fase 1 dá a um 
 
 **Por que o grafo entra no critério.** O único caso em que o MAPPO foi treinado (disputa direta de teto de PRB entre duas xApps no mesmo gNB) tem C = 1,0. Com C sozinho, o modelo nunca seria chamado. A recorrência no grafo é o sinal de que a regra fixa não está encerrando a disputa: é esse o caso em que se quer a política aprendida.
 
-**Tempo.** O grafo da Fase 1 grava `detected_at` em tempo de parede. Para que a janela de 5 s valha no tempo simulado do executor, o roteador grava no nó `conflict:<id>` o atributo `t_route` com o relógio que recebe (`clock`), além do nível e da complexidade. Na malha fechada, o relógio é o do executor (`HrdlStream`), o mesmo das janelas de 0,2 s.
+**Tempo.** O grafo da Fase 1 grava `detected_at` em tempo de parede. Para que a janela de 5 s valha no tempo simulado do executor, o roteador grava no nó `conflict:<id>` o atributo `t_route` com o relógio que recebe (`clock`), além do nível e da complexidade. Na malha fechada, o relógio é o do executor (`HrdlStream`), o mesmo das janelas de 0,2 s. A F1 guarda esses instantes em ordem, por alvo, e o roteador lê só os da janela (`routed_conflicts`). Com uma F1 sem esse índice, ele percorre o histórico do alvo; o resultado é o mesmo.
 
 **Rastro.** Cada resolução no `raw/closed_loop_log.jsonl` traz `level`, `complexity`, `kg_recent_conflicts`, `route_reason`, `t_route`, `source` (`MAPPO` ou `H_RDL`), `fallback_reason`, `confidence` e `mappo_latency_ms`.
 

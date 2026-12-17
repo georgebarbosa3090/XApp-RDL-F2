@@ -57,7 +57,11 @@ class HierarchicalReasoning(CARDLReasoning):
             return 0
         own = f"conflict:{conflict.conflict_id}"
         found = set()
+        recent = getattr(kg, "routed_conflicts", None)      # índice da F1 (docs/11, etapa 1); sem ele, a busca completa
         for node, parameter in {(a.node_id, a.parameter) for a in conflict.involved_xapps}:
+            if recent is not None:
+                found.update(c for c in recent(node, parameter, now - self.kg_lookback_s, now) if c != own)
+                continue
             try:
                 ids = kg.conflicts_on(node, parameter)
             except Exception:
