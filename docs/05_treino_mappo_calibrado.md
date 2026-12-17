@@ -365,7 +365,7 @@ python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_*
 
 **Limites.**
 
-- O defeito foi visto nestas mesmas execuções. O resultado mostra que a correção faz o que deveria, mas não a aprova. Falta um teste no RIC real com sementes novas e critério fixado antes.
+- O defeito foi visto nestas mesmas execuções. O resultado mostra que a correção faz o que deveria, mas não a aprova. Falta o teste no RIC real, com sementes novas, uma carga nova e critério fixado antes: é o pré-registro 16 da Fase 1, braço `N12RM`, ainda não rodado.
 - A rede não foi simulada de novo. Depois da primeira escolha diferente, as propostas das xApps também mudariam.
 - Se um teto parecido nunca esteve em vigor, não há medida, e vale a conta antiga.
 - Estes cálculos e a suíte de testes (93 testes) usaram o armazenamento em memória do `ricsdl`, e não o DBaaS do cluster.
