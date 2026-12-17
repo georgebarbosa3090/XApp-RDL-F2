@@ -36,6 +36,16 @@ jobs:
         python -m pip install --upgrade pip setuptools wheel
         pip install torch --index-url https://download.pytorch.org/whl/cpu
         pip install -e ".[test]"
+    # O pacote da Fase 1 traz só src/. As xApps da Fase 1 usadas nos testes (test_env_celula.py) importam o
+    # transporte RMR de reference-xapps/common, que fica fora dele: vem do mesmo commit fixado no pyproject.toml.
+    - name: Transporte RMR das xApps da Fase 1 (reference-xapps/common)
+      run: |
+        set -euo pipefail
+        F1="$(grep -oE 'XApp-RDL-F1@[0-9a-f]+' pyproject.toml | cut -d@ -f2)"
+        git clone -q --filter=blob:none --no-checkout https://github.com/georgebarbosa3090/XApp-RDL-F1 "$RUNNER_TEMP/f1"
+        git -C "$RUNNER_TEMP/f1" checkout -q "$F1" -- reference-xapps/common
+        test -f "$RUNNER_TEMP/f1/reference-xapps/common/rdl_transport.py"
+        echo "PYTHONPATH=$RUNNER_TEMP/f1/reference-xapps/common" >> "$GITHUB_ENV"
     - name: Testes
       env:
         DBAAS_SERVICE_HOST: 127.0.0.1
