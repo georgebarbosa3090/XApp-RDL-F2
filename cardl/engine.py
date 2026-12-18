@@ -44,6 +44,7 @@ from cardl.families import (A, HOLD_ACTIONS, HOLD_FIRST, HOLD_SECOND, KEEP_BOTH,
 from cardl.marl.env import (ACTION_DIM, MOTOR_V2, OBS_DIM, SLOT_FEATURES, SLOTS, canonical_order,
                             motor_observation)
 from cardl.marl.env_celula import CELULA_V3, CapHistory, cell_observation, rule_choice, slice_kpm
+from cardl.marl.env_feixes import CELULA_V4, beam_observation
 from cardl.marl.env_familias import gnb_of
 
 
@@ -79,7 +80,7 @@ class CARDLReasoning(Reasoning):
         self.base_throughput_mbps = float(base_throughput_mbps)
         self.marl_enabled = True
         self.family_a = "modelo"              # quem decide a família A: ``use_family_a``
-        self.cap_history: Optional[CapHistory] = None      # só com ``regra_medida``
+        self.cap_history: Optional[CapHistory] = None      # só com ``regra_medida`` ou checkpoint ``CELULA_V4``
         self.policy = None
         self.committed_lookup = None          # (nó, alvo) -> ação em vigor na RAN; posto por ``install_reasoning``
         self.policy_sha256: Optional[str] = None
@@ -103,7 +104,11 @@ class CARDLReasoning(Reasoning):
         if decider not in FAMILY_A_DECIDERS:
             raise ValueError(f"CARDL_FAMILIA_A={decider!r}: use {' ou '.join(FAMILY_A_DECIDERS)}")
         self.family_a = decider
-        self.cap_history = CapHistory() if decider == "regra_medida" else None
+        self.cap_history = CapHistory() if decider == "regra_medida" or self._needs_history() else None
+
+    def _needs_history(self) -> bool:
+        """Checkpoint ``CELULA_V4``: o ator vê as vazões já medidas em outros tetos (docs/05 §10)."""
+        return getattr(getattr(self, "policy", None), "interface", None) == CELULA_V4
 
     def observe_kpm(self, kpm: Dict[str, Any], offered: Optional[Dict[str, float]] = None) -> None:
         """KPM da janela entregue pelo orquestrador da malha fechada antes da decisão da janela."""
@@ -170,6 +175,8 @@ class CARDLReasoning(Reasoning):
         from cardl.marl.mappo import MAPPO
         self.policy = MAPPO.load(path)
         self.policy_sha256 = digest
+        if self._needs_history() and getattr(self, "cap_history", None) is None:
+            self.cap_history = CapHistory()
         # Aquecimento: a primeira inferência do PyTorch é bem mais lenta e estouraria o orçamento
         mask = np.ones(ACTION_DIM, dtype=np.float32)
         self.policy.probabilities(np.zeros(self.policy.dims.obs, dtype=np.float32), mask)
@@ -317,7 +324,7 @@ class CARDLReasoning(Reasoning):
             return f"conflito {conflict.conflict_type.name} fora do escopo do MAPPO"
         if any(a.parameter != "PRB_QUOTA" for a in conflict.involved_xapps):
             return "parâmetro fora do escopo do MAPPO"
-        v2 = rule or getattr(self.policy, "interface", None) in (MOTOR_V2, CELULA_V3)   # a ação em vigor é o no-op, sem posição
+        v2 = rule or getattr(self.policy, "interface", None) in (MOTOR_V2, CELULA_V3, CELULA_V4)   # a ação em vigor é o no-op, sem posição
         if sum(1 for a in conflict.involved_xapps if not (v2 and self._in_force(a))) > SLOTS:
             return f"mais de {SLOTS} candidatas"
         return None
@@ -379,7 +386,7 @@ class CARDLReasoning(Reasoning):
         ), record
 
     def _resolve_by_mappo_v2(self, conflict: ConflictEvent):
-        """Checkpoints ``MOTOR_V2`` e ``CELULA_V3`` (docs/05 §7 e §8) e a regra fixa: candidatas novas em ordem canônica e o
+        """Checkpoints ``MOTOR_V2``, ``CELULA_V3`` e ``CELULA_V4`` (docs/05 §7, §8 e §10) e a regra fixa: candidatas novas em ordem canônica e o
         no-op como decisão de manter o teto em vigor. A Fase 1 reconhece a ação já confirmada e não envia controle."""
         rule = RULES.get(getattr(self, "family_a", "modelo"))
         new = [c for c in conflict.involved_xapps if not self._in_force(c)]
@@ -390,17 +397,22 @@ class CARDLReasoning(Reasoning):
         mask = np.zeros(ACTION_DIM, dtype=np.float32)
         mask[:len(new)], mask[SLOTS] = 1.0, float(committed is not None)
         cap = None if committed is None else float(committed.value)
-        if rule or self.policy.interface == CELULA_V3:
+        if rule or self.policy.interface in (CELULA_V3, CELULA_V4):
             if not self.closed_loop_kpm:
                 return None, DecisionRecord("H_RDL", "sem KPM por fatia da janela")
-            if rule:
-                gnb = gnb_of(new[0].node_id)
+            gnb = gnb_of(new[0].node_id)
+            if rule or self.policy.interface == CELULA_V4:
                 s = slice_kpm(self.closed_loop_kpm, self.closed_loop_offered, gnb)
-                measured = self.cap_history.measured(gnb, s) if rule == REGRA_MEDIDA else None
+                hist = getattr(self, "cap_history", None)
+                measured = hist.measured(gnb, s) if hist is not None and rule in (REGRA_MEDIDA, None) else None
+            if rule:
                 options = {k: cap if k == SLOTS else float(new[k].value) for k in range(ACTION_DIM) if mask[k] > 0}
                 choice = rule_choice(options, {k: c.priority for k, c in enumerate(new)}, cap, s, measured=measured)
                 return self._decided(conflict, new, committed, choice, DecisionRecord(rule, confidence=1.0))
-            obs = cell_observation(new, cap, self.closed_loop_kpm, self.closed_loop_offered, gnb_of(new[0].node_id))
+            if self.policy.interface == CELULA_V4:
+                obs = beam_observation(new, cap, self.closed_loop_kpm, self.closed_loop_offered, gnb, measured)
+            else:
+                obs = cell_observation(new, cap, self.closed_loop_kpm, self.closed_loop_offered, gnb)
         else:
             obs = motor_observation(new, cap)
         probs = self.policy.probabilities(obs, mask)
@@ -422,7 +434,7 @@ class CARDLReasoning(Reasoning):
     def _resolve_by_mappo(self, conflict: ConflictEvent):
         if self._family != A and self.families.get(self._family) is not None:
             return self._resolve_by_family(conflict)
-        if getattr(self, "family_a", "modelo") in RULES or getattr(self.policy, "interface", None) in (MOTOR_V2, CELULA_V3):
+        if getattr(self, "family_a", "modelo") in RULES or getattr(self.policy, "interface", None) in (MOTOR_V2, CELULA_V3, CELULA_V4):
             return self._resolve_by_mappo_v2(conflict)
         candidates = list(conflict.involved_xapps)
         obs = self._observation(candidates)

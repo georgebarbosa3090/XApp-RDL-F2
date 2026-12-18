@@ -20,6 +20,7 @@ import torch.nn as nn
 
 from cardl.marl.env import ACTION_DIM, GLOBAL_DIM, N_AGENTS, OBS_DIM
 from cardl.marl.env_celula import CELULA_V3, DIMS_V3
+from cardl.marl.env_feixes import CELULA_V4, DIMS_V4
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ class Dims:
 
 def dims_of(interface: Optional[str]) -> Dims:
     """Dimensões do ator da família A em cada interface do motor."""
-    return Dims.from_dict(DIMS_V3) if interface == CELULA_V3 else Dims()
+    return Dims.from_dict({CELULA_V3: DIMS_V3, CELULA_V4: DIMS_V4}[interface]) if interface in (CELULA_V3, CELULA_V4) else Dims()
 
 
 @dataclass
@@ -93,7 +94,7 @@ class MAPPO:
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=config.lr_actor)
         self.opt_critic = torch.optim.Adam(self.critic.parameters(), lr=config.lr_critic)
         self.lagrange = float(config.lagrange_init)
-        # como observar e agir (``env.MOTOR_V2``, ``env_celula.CELULA_V3``); None: checkpoints antigos
+        # como observar e agir (``env.MOTOR_V2``, ``env_celula.CELULA_V3``, ``env_feixes.CELULA_V4``); None: checkpoints antigos
         self.interface: Optional[str] = None
 
     # ---------------------------------------------------------------- inferência

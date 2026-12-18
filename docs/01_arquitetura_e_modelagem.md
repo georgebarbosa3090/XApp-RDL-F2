@@ -94,7 +94,8 @@ flowchart LR
 | `cardl/engine.py` | `CARDLReasoning` (subclasse do `Reasoning` da Fase 1): checagem de escopo, inferência do MAPPO, reserva com motivo, A1 20002; `build_cardl_xapp()` monta a `RDLxApp` com esse raciocínio |
 | `cardl/families.py` | classificação dos conflitos em famílias (§6) e registro de políticas por família |
 | `cardl/marl/env.py` | ambiente calibrado da família A (§4) |
-| `cardl/marl/env_celula.py` | ambiente do próximo retreino: um teto por célula e KPM por fatia, checkpoints `celula-v3` ([docs/05](05_treino_mappo_calibrado.md) §8) |
+| `cardl/marl/env_celula.py` | um teto por célula e KPM por fatia, checkpoints `celula-v3` ([docs/05](05_treino_mappo_calibrado.md) §8); a regra fixa da família A (§8 e §9) |
+| `cardl/marl/env_feixes.py` | ambiente do próximo treino: o da `celula-v3` com feixes e com as vazões já medidas em outros tetos, checkpoints `celula-v4` ([docs/05](05_treino_mappo_calibrado.md) §10) |
 | `cardl/marl/calibration.py` | curva teto de PRB → vazão medida no NORI (`cardl/calibration/slice_cap_curve_v5.json`, sha256 conferido ao carregar) |
 | `cardl/marl/mappo.py` | MAPPO com crítico centralizado, mascaramento e multiplicador de Lagrange (§5) |
 | `cardl/marl/baselines.py` | B0, B1, B2 e B3 no mesmo ambiente; B3 é o `Reasoning` real da Fase 1 |

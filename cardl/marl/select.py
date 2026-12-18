@@ -26,12 +26,15 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from cardl.marl.env_celula import CELULA_V3
+from cardl.marl.env_feixes import CELULA_V4
 from cardl.marl.mappo import MAPPO, MappoConfig
 from cardl.marl.train import REPO, env_config, evaluate, greedy_policy
 
 VALIDATION_SEEDS = list(range(8001, 8011))
 # ``CELULA_V3`` (docs/05 §8): cada episódio sorteia outra célula e outras xApps, e dez não bastam. Fixado antes do treino.
 VALIDATION_SEEDS_V3 = list(range(8001, 8101))
+# ``CELULA_V4`` (docs/05 §10): outras sementes, fixadas antes do treino.
+VALIDATION_SEEDS_V4 = list(range(8201, 8401))
 
 
 def select(training_dir: Path, seeds: List[int], validation_seeds: Optional[List[int]] = None,
@@ -43,7 +46,7 @@ def select(training_dir: Path, seeds: List[int], validation_seeds: Optional[List
             candidates.append({"seed": seed, "eligible": False, "reason": "checkpoint ausente"})
             continue
         model = MAPPO.load(str(ckpt))
-        validation_seeds = validation_seeds or (VALIDATION_SEEDS_V3 if model.interface == CELULA_V3 else VALIDATION_SEEDS)
+        validation_seeds = validation_seeds or {CELULA_V3: VALIDATION_SEEDS_V3, CELULA_V4: VALIDATION_SEEDS_V4}.get(model.interface, VALIDATION_SEEDS)
         # cada checkpoint é avaliado nas condições em que foi treinado e em que o motor o usa
         metrics = evaluate(greedy_policy(model), validation_seeds, env_config(model.interface))
         eligible = metrics["critical_sla_violation_rate"] <= cost_limit

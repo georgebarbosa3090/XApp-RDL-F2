@@ -121,9 +121,21 @@ def rule_choice(options: Dict[int, Optional[float]], priorities: Dict[int, int],
     reta entre eles; fora da faixa medida, é a de cota × eficiência, sem passar do que foi medido: com mais cota uma
     fatia não recebe menos, nem com menos cota recebe mais. Sem ``measured``, nada muda. A eficiência média da célula erra
     quando as fatias têm eficiências diferentes (no NORI, um feixe por direção de UE)."""
-    total, cap = s["embb"][0] + s["outra"][0], cap_in_force
+    total = s["embb"][0] + s["outra"][0]
     if total <= 0 or len(options) == 1:
         return max(options, key=lambda k: priorities[k] if k < SLOTS else -1)
+    w = (1.0 - critical_weight, critical_weight)
+
+    def value(v: float) -> float:
+        return sum(w[i] * e for i, e in enumerate(cap_estimate(v, cap_in_force, s, measured)) if e is not None)
+    return max(options, key=lambda k: (round(value(options[k]), 3), k == SLOTS))
+
+
+def cap_estimate(v: float, cap_in_force: Optional[float], s: Dict[str, Any],
+                 measured: Optional[Dict[float, Tuple[float, float]]] = None) -> List[Optional[float]]:
+    """Satisfação estimada (vazão / oferta) da eMBB e das demais fatias com o teto ``v``, como em ``rule_choice``; ``None``
+    para a fatia sem oferta. Precisa de vazão medida na célula."""
+    total, cap = s["embb"][0] + s["outra"][0], cap_in_force
     eff = total / (100.0 * s["util"])
 
     def bounded(i: int, share: float, estimate: float) -> float:
@@ -135,16 +147,15 @@ def rule_choice(options: Dict[int, Optional[float]], priorities: Dict[int, int],
             return y0 if x1 == x0 else y0 + (y1 - y0) * (share - x0) / (x1 - x0)
         return max(estimate, below[1]) if below else min(estimate, above[1]) if above else estimate
 
-    def value(v: float) -> float:
-        score = 0.0
-        for i, ((thp, off, _), share, now, w) in enumerate(zip((s["embb"], s["outra"]), (v, 100.0 - v),
-                                                               (cap or 100.0, 100.0 - cap if cap is not None else 100.0),
-                                                               (1.0 - critical_weight, critical_weight))):
-            if off > 0:
-                slack = thp < 0.8 * now * eff and thp < 0.95 * off
-                score += w * min(off, bounded(i, share, min(thp if slack else off, share * eff))) / off
-        return score
-    return max(options, key=lambda k: (round(value(options[k]), 3), k == SLOTS))
+    out: List[Optional[float]] = []
+    for i, ((thp, off, _), share, now) in enumerate(zip((s["embb"], s["outra"]), (v, 100.0 - v),
+                                                        (cap or 100.0, 100.0 - cap if cap is not None else 100.0))):
+        if off > 0:
+            slack = thp < 0.8 * now * eff and thp < 0.95 * off
+            out.append(min(off, bounded(i, share, min(thp if slack else off, share * eff))) / off)
+        else:
+            out.append(None)
+    return out
 
 
 # ---------------------------------------------------------------------- ambiente
@@ -235,6 +246,7 @@ class CellCapEnv(CalibratedSliceEnv):
                                 "free": float(rng.uniform(*cfg.delay_free_ms)), "full": float(rng.uniform(*cfg.delay_full_ms)),
                                 "xapps": self._draw_xapps(),
                                 "ro_at": int(rng.integers(2, 6)) if rng.random() < cfg.ro_probability else None})
+            self._draw_cell(c)
             self._draw_load(c)
             self.regime[c]["demand"] = list(self.regime[c]["offered"])
         self.kpm, self.offered = {}, {}
@@ -242,7 +254,15 @@ class CellCapEnv(CalibratedSliceEnv):
         self._make_proposals()
         return [self.observe(a) for a in range(N_AGENTS)]
 
+    def _draw_cell(self, c: int) -> None:
+        """Sorteios de célula das subclasses (``env_feixes``); aqui nenhum, para não mudar os episódios desta interface."""
+
     # ------------------------------------------------------------------ resposta da RAN
+    def prb_util(self, c: int, thp: Tuple[float, float]) -> float:
+        """Uso de PRB que o KPM mostra com as vazões ``thp``."""
+        r = self.regime[c]
+        return r["util"] * sum(thp) / (100.0 * r["eff"])
+
     def throughput(self, c: int, cap: Optional[float]) -> Tuple[float, float]:
         """Vazão (Mb/s) da eMBB e da outra fatia com o teto ``cap`` (%); ``None``: sem teto, célula compartilhada."""
         r = self.regime[c]
@@ -266,7 +286,7 @@ class CellCapEnv(CalibratedSliceEnv):
         cells, ues, self.offered = [], [], {}
         for c, r in enumerate(self.regime):
             thp = (0.0, 0.0) if empty else self.throughput(c, self.caps[c])
-            cells.append({"gnb": c, "cell_id": c + 1, "prb_util": r["util"] * sum(thp) / (100.0 * r["eff"])})
+            cells.append({"gnb": c, "cell_id": c + 1, "prb_util": self.prb_util(c, thp)})
             for i, sst in enumerate((EMBB_SST, OUTRA_SST)):
                 if r["demand"][i] <= 0:
                     continue

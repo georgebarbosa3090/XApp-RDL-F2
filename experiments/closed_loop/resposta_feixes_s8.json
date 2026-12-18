@@ -1,0 +1,1463 @@
+{
+ "r_mbps": 365.0,
+ "ue_max_mbps": 147.5,
+ "disposicoes": [
+  {
+   "cenario": "S8",
+   "pontos_dos_ues": [
+    [
+     20,
+     0
+    ],
+    [
+     40,
+     0
+    ]
+   ],
+   "oferta_mbps": {
+    "embb": 299.996337935328,
+    "outra": 299.996337935328
+   },
+   "ues_por_fatia": {
+    "embb": 1,
+    "outra": 1
+   },
+   "janelas": 1301,
+   "tetos": [
+    {
+     "teto_embb_pct": 35.0,
+     "janelas": 45,
+     "embb_mbps": 130.6,
+     "outra_mbps": 147.5,
+     "previsto": {
+      "embb": 127.7,
+      "outra": 146.0
+     }
+    },
+    {
+     "teto_embb_pct": 40.0,
+     "janelas": 672,
+     "embb_mbps": 146.2,
+     "outra_mbps": 146.2,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 146.0
+     }
+    },
+    {
+     "teto_embb_pct": 70.0,
+     "janelas": 10,
+     "embb_mbps": 147.5,
+     "outra_mbps": 110.9,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 108.4
+     }
+    },
+    {
+     "teto_embb_pct": 79.0,
+     "janelas": 574,
+     "embb_mbps": 145.7,
+     "outra_mbps": 76.0,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 75.9
+     }
+    }
+   ],
+   "ajuste": {
+    "embb": {
+     "f": 1.0,
+     "g": 0.4,
+     "erro_relativo": 0.002
+    },
+    "outra": {
+     "f": 0.99,
+     "g": 0.4,
+     "erro_relativo": 0.002
+    }
+   },
+   "ajuste_por_semente": {
+    "17901": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.007
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.003
+     }
+    },
+    "17902": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.007
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.003
+     }
+    },
+    "17903": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.007
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.003
+     }
+    },
+    "17904": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.007
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.003
+     }
+    },
+    "17905": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.007
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.003
+     }
+    },
+    "18101": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.4,
+      "erro_relativo": 0.009
+     },
+     "outra": {
+      "f": 0.68,
+      "g": 0.41,
+      "erro_relativo": 0.0
+     }
+    },
+    "18102": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.4,
+      "erro_relativo": 0.011
+     },
+     "outra": {
+      "f": 0.68,
+      "g": 0.41,
+      "erro_relativo": 0.0
+     }
+    },
+    "18104": {
+     "embb": {
+      "f": 0.95,
+      "g": 0.33,
+      "erro_relativo": 0.006
+     },
+     "outra": {
+      "f": 0.77,
+      "g": 0.33,
+      "erro_relativo": 0.009
+     }
+    },
+    "18105": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.4,
+      "erro_relativo": 0.01
+     },
+     "outra": {
+      "f": 0.68,
+      "g": 0.41,
+      "erro_relativo": 0.0
+     }
+    }
+   }
+  },
+  {
+   "cenario": "S8B",
+   "pontos_dos_ues": [
+    [
+     20,
+     0
+    ],
+    [
+     40,
+     0
+    ]
+   ],
+   "oferta_mbps": {
+    "embb": 299.996337935328,
+    "outra": 100.0
+   },
+   "ues_por_fatia": {
+    "embb": 1,
+    "outra": 1
+   },
+   "janelas": 913,
+   "tetos": [
+    {
+     "teto_embb_pct": 35.0,
+     "janelas": 35,
+     "embb_mbps": 125.4,
+     "outra_mbps": 97.2,
+     "previsto": {
+      "embb": 127.7,
+      "outra": 100.0
+     }
+    },
+    {
+     "teto_embb_pct": 40.0,
+     "janelas": 443,
+     "embb_mbps": 147.4,
+     "outra_mbps": 100.0,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 100.0
+     }
+    },
+    {
+     "teto_embb_pct": 70.0,
+     "janelas": 12,
+     "embb_mbps": 147.5,
+     "outra_mbps": 100.0,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 100.0
+     }
+    },
+    {
+     "teto_embb_pct": 79.0,
+     "janelas": 423,
+     "embb_mbps": 143.0,
+     "outra_mbps": 74.2,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 74.4
+     }
+    }
+   ],
+   "ajuste": {
+    "embb": {
+     "f": 1.0,
+     "g": 0.4,
+     "erro_relativo": 0.015
+    },
+    "outra": {
+     "f": 0.97,
+     "g": 0.28,
+     "erro_relativo": 0.002
+    }
+   },
+   "ajuste_por_semente": {
+    "17901": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.004
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.28,
+      "erro_relativo": 0.005
+     }
+    },
+    "17902": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.004
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.28,
+      "erro_relativo": 0.005
+     }
+    },
+    "17903": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.004
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.28,
+      "erro_relativo": 0.004
+     }
+    },
+    "17904": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.004
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.28,
+      "erro_relativo": 0.005
+     }
+    },
+    "17905": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.004
+     },
+     "outra": {
+      "f": 1.0,
+      "g": 0.28,
+      "erro_relativo": 0.005
+     }
+    },
+    "18101": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.4,
+      "erro_relativo": 0.009
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.28,
+      "erro_relativo": 0.0
+     }
+    },
+    "18102": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.4,
+      "erro_relativo": 0.011
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.28,
+      "erro_relativo": 0.0
+     }
+    },
+    "18103": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.41,
+      "erro_relativo": 0.01
+     },
+     "outra": {
+      "f": 0.92,
+      "g": 0.28,
+      "erro_relativo": 0.0
+     }
+    },
+    "18104": {
+     "embb": {
+      "f": 0.55,
+      "g": 0.33,
+      "erro_relativo": 0.003
+     },
+     "outra": {
+      "f": 0.77,
+      "g": 0.18,
+      "erro_relativo": 0.002
+     }
+    },
+    "18105": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.4,
+      "erro_relativo": 0.011
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.28,
+      "erro_relativo": 0.0
+     }
+    }
+   }
+  },
+  {
+   "cenario": "S8C",
+   "pontos_dos_ues": [
+    [
+     20,
+     0
+    ],
+    [
+     0,
+     20
+    ],
+    [
+     0,
+     -20
+    ],
+    [
+     40,
+     0
+    ]
+   ],
+   "oferta_mbps": {
+    "embb": 240.0,
+    "outra": 60.00014648473263
+   },
+   "ues_por_fatia": {
+    "embb": 3,
+    "outra": 1
+   },
+   "janelas": 32,
+   "tetos": [
+    {
+     "teto_embb_pct": 35.0,
+     "janelas": 1,
+     "embb_mbps": 112.7,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 112.4,
+      "outra": 43.8
+     }
+    },
+    {
+     "teto_embb_pct": 65.0,
+     "janelas": 1,
+     "embb_mbps": 130.6,
+     "outra_mbps": 42.3,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 43.8
+     }
+    },
+    {
+     "teto_embb_pct": 78.0,
+     "janelas": 1,
+     "embb_mbps": 144.6,
+     "outra_mbps": 41.4,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 43.8
+     }
+    },
+    {
+     "teto_embb_pct": 80.0,
+     "janelas": 1,
+     "embb_mbps": 145.1,
+     "outra_mbps": 40.3,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 40.1
+     }
+    },
+    {
+     "teto_embb_pct": 81.0,
+     "janelas": 3,
+     "embb_mbps": 145.0,
+     "outra_mbps": 38.1,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 38.1
+     }
+    },
+    {
+     "teto_embb_pct": 82.0,
+     "janelas": 25,
+     "embb_mbps": 146.2,
+     "outra_mbps": 35.8,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 36.1
+     }
+    }
+   ],
+   "ajuste": {
+    "embb": {
+     "f": 0.88,
+     "g": 0.4,
+     "erro_relativo": 0.006
+    },
+    "outra": {
+     "f": 0.55,
+     "g": 0.12,
+     "erro_relativo": 0.019
+    }
+   },
+   "ajuste_por_semente": {
+    "17900": {
+     "embb": {
+      "f": 0.49,
+      "g": 0.4,
+      "erro_relativo": 0.001
+     },
+     "outra": {
+      "f": 0.55,
+      "g": 0.11,
+      "erro_relativo": 0.009
+     }
+    }
+   }
+  },
+  {
+   "cenario": "S8C",
+   "pontos_dos_ues": [
+    [
+     20,
+     0
+    ],
+    [
+     20,
+     0
+    ],
+    [
+     20,
+     0
+    ],
+    [
+     20,
+     0
+    ]
+   ],
+   "oferta_mbps": {
+    "embb": 240.0,
+    "outra": 60.00014648473263
+   },
+   "ues_por_fatia": {
+    "embb": 3,
+    "outra": 1
+   },
+   "janelas": 833,
+   "tetos": [
+    {
+     "teto_embb_pct": 35.0,
+     "janelas": 27,
+     "embb_mbps": 130.1,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 127.7,
+      "outra": 60.0
+     }
+    },
+    {
+     "teto_embb_pct": 40.0,
+     "janelas": 36,
+     "embb_mbps": 148.3,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 146.0,
+      "outra": 60.0
+     }
+    },
+    {
+     "teto_embb_pct": 56.0,
+     "janelas": 289,
+     "embb_mbps": 207.3,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 204.4,
+      "outra": 60.0
+     }
+    },
+    {
+     "teto_embb_pct": 63.0,
+     "janelas": 65,
+     "embb_mbps": 233.9,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 229.9,
+      "outra": 60.0
+     }
+    },
+    {
+     "teto_embb_pct": 64.0,
+     "janelas": 416,
+     "embb_mbps": 238.1,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 233.6,
+      "outra": 60.0
+     }
+    }
+   ],
+   "ajuste": {
+    "embb": {
+     "f": 1.0,
+     "g": 0.64,
+     "erro_relativo": 0.017
+    },
+    "outra": {
+     "f": 0.46,
+     "g": 0.17,
+     "erro_relativo": 0.0
+    }
+   },
+   "ajuste_por_semente": {
+    "17901": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "17902": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "17903": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "17904": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "17905": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "17911": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "18101": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "18102": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "18103": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "18104": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.016
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    },
+    "18105": {
+     "embb": {
+      "f": 1.0,
+      "g": 0.64,
+      "erro_relativo": 0.017
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    }
+   }
+  },
+  {
+   "cenario": "S8C",
+   "pontos_dos_ues": [
+    [
+     20,
+     0
+    ],
+    [
+     25,
+     0
+    ],
+    [
+     30,
+     0
+    ],
+    [
+     40,
+     0
+    ]
+   ],
+   "oferta_mbps": {
+    "embb": 240.0,
+    "outra": 60.00014648473263
+   },
+   "ues_por_fatia": {
+    "embb": 3,
+    "outra": 1
+   },
+   "janelas": 34,
+   "tetos": [
+    {
+     "teto_embb_pct": 35.0,
+     "janelas": 1,
+     "embb_mbps": 130.1,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 127.7,
+      "outra": 60.0
+     }
+    },
+    {
+     "teto_embb_pct": 56.0,
+     "janelas": 1,
+     "embb_mbps": 162.0,
+     "outra_mbps": 58.9,
+     "previsto": {
+      "embb": 127.7,
+      "outra": 51.4
+     }
+    },
+    {
+     "teto_embb_pct": 63.0,
+     "janelas": 1,
+     "embb_mbps": 129.7,
+     "outra_mbps": 46.5,
+     "previsto": {
+      "embb": 127.7,
+      "outra": 43.2
+     }
+    },
+    {
+     "teto_embb_pct": 64.0,
+     "janelas": 31,
+     "embb_mbps": 126.9,
+     "outra_mbps": 42.6,
+     "previsto": {
+      "embb": 127.7,
+      "outra": 42.0
+     }
+    }
+   ],
+   "ajuste": {
+    "embb": {
+     "f": 1.0,
+     "g": 0.35,
+     "erro_relativo": 0.013
+    },
+    "outra": {
+     "f": 0.32,
+     "g": 0.17,
+     "erro_relativo": 0.019
+    }
+   },
+   "ajuste_por_semente": {}
+  },
+  {
+   "cenario": "S8D",
+   "pontos_dos_ues": [
+    [
+     20,
+     0
+    ],
+    [
+     0,
+     20
+    ],
+    [
+     0,
+     -20
+    ],
+    [
+     40,
+     0
+    ]
+   ],
+   "oferta_mbps": {
+    "embb": 240.0,
+    "outra": 60.00014648473263
+   },
+   "ues_por_fatia": {
+    "embb": 3,
+    "outra": 1
+   },
+   "janelas": 958,
+   "tetos": [
+    {
+     "teto_embb_pct": 35.0,
+     "janelas": 36,
+     "embb_mbps": 91.6,
+     "outra_mbps": 52.3,
+     "previsto": {
+      "embb": 76.6,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 40.0,
+     "janelas": 391,
+     "embb_mbps": 87.0,
+     "outra_mbps": 46.9,
+     "previsto": {
+      "embb": 87.6,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 56.0,
+     "janelas": 6,
+     "embb_mbps": 206.6,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 122.6,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 57.0,
+     "janelas": 1,
+     "embb_mbps": 115.0,
+     "outra_mbps": 42.3,
+     "previsto": {
+      "embb": 124.8,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 58.0,
+     "janelas": 1,
+     "embb_mbps": 118.0,
+     "outra_mbps": 42.3,
+     "previsto": {
+      "embb": 127.0,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 59.0,
+     "janelas": 12,
+     "embb_mbps": 211.9,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 129.2,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 62.0,
+     "janelas": 1,
+     "embb_mbps": 131.4,
+     "outra_mbps": 46.9,
+     "previsto": {
+      "embb": 135.8,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 64.0,
+     "janelas": 11,
+     "embb_mbps": 222.2,
+     "outra_mbps": 60.0,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 65.0,
+     "janelas": 3,
+     "embb_mbps": 129.3,
+     "outra_mbps": 43.3,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 66.0,
+     "janelas": 1,
+     "embb_mbps": 216.2,
+     "outra_mbps": 59.9,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 70.0,
+     "janelas": 3,
+     "embb_mbps": 142.6,
+     "outra_mbps": 42.6,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 73.0,
+     "janelas": 6,
+     "embb_mbps": 139.2,
+     "outra_mbps": 42.8,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 47.5
+     }
+    },
+    {
+     "teto_embb_pct": 77.0,
+     "janelas": 3,
+     "embb_mbps": 150.5,
+     "outra_mbps": 43.0,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 44.5
+     }
+    },
+    {
+     "teto_embb_pct": 79.0,
+     "janelas": 7,
+     "embb_mbps": 156.1,
+     "outra_mbps": 43.7,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 40.6
+     }
+    },
+    {
+     "teto_embb_pct": 80.0,
+     "janelas": 78,
+     "embb_mbps": 186.8,
+     "outra_mbps": 50.0,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 38.7
+     }
+    },
+    {
+     "teto_embb_pct": 81.0,
+     "janelas": 4,
+     "embb_mbps": 129.8,
+     "outra_mbps": 36.8,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 36.8
+     }
+    },
+    {
+     "teto_embb_pct": 84.0,
+     "janelas": 8,
+     "embb_mbps": 143.1,
+     "outra_mbps": 29.5,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 31.0
+     }
+    },
+    {
+     "teto_embb_pct": 85.0,
+     "janelas": 35,
+     "embb_mbps": 145.8,
+     "outra_mbps": 29.5,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 29.0
+     }
+    },
+    {
+     "teto_embb_pct": 87.0,
+     "janelas": 5,
+     "embb_mbps": 136.1,
+     "outra_mbps": 24.7,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 25.1
+     }
+    },
+    {
+     "teto_embb_pct": 88.0,
+     "janelas": 1,
+     "embb_mbps": 145.0,
+     "outra_mbps": 24.7,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 23.2
+     }
+    },
+    {
+     "teto_embb_pct": 89.0,
+     "janelas": 1,
+     "embb_mbps": 147.6,
+     "outra_mbps": 22.4,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 21.3
+     }
+    },
+    {
+     "teto_embb_pct": 90.0,
+     "janelas": 344,
+     "embb_mbps": 136.4,
+     "outra_mbps": 19.4,
+     "previsto": {
+      "embb": 138.7,
+      "outra": 19.3
+     }
+    }
+   ],
+   "ajuste": {
+    "embb": {
+     "f": 0.6,
+     "g": 0.38,
+     "erro_relativo": 0.052
+    },
+    "outra": {
+     "f": 0.53,
+     "g": 0.13,
+     "erro_relativo": 0.038
+    }
+   },
+   "ajuste_por_semente": {
+    "17901": {
+     "embb": {
+      "f": 0.99,
+      "g": 0.51,
+      "erro_relativo": 0.037
+     },
+     "outra": {
+      "f": 0.69,
+      "g": 0.14,
+      "erro_relativo": 0.033
+     }
+    },
+    "17902": {
+     "embb": {
+      "f": 0.54,
+      "g": 0.37,
+      "erro_relativo": 0.004
+     },
+     "outra": {
+      "f": 0.5,
+      "g": 0.12,
+      "erro_relativo": 0.004
+     }
+    },
+    "17903": {
+     "embb": {
+      "f": 0.52,
+      "g": 0.3,
+      "erro_relativo": 0.007
+     },
+     "outra": {
+      "f": 0.54,
+      "g": 0.12,
+      "erro_relativo": 0.019
+     }
+    },
+    "17904": {
+     "embb": {
+      "f": 0.61,
+      "g": 0.35,
+      "erro_relativo": 0.014
+     },
+     "outra": {
+      "f": 0.52,
+      "g": 0.13,
+      "erro_relativo": 0.018
+     }
+    },
+    "17905": {
+     "embb": {
+      "f": 0.61,
+      "g": 0.4,
+      "erro_relativo": 0.015
+     },
+     "outra": {
+      "f": 0.62,
+      "g": 0.13,
+      "erro_relativo": 0.019
+     }
+    },
+    "18101": {
+     "embb": {
+      "f": 0.56,
+      "g": 0.4,
+      "erro_relativo": 0.025
+     },
+     "outra": {
+      "f": 0.56,
+      "g": 0.14,
+      "erro_relativo": 0.021
+     }
+    },
+    "18102": {
+     "embb": {
+      "f": 0.57,
+      "g": 0.4,
+      "erro_relativo": 0.006
+     },
+     "outra": {
+      "f": 0.5,
+      "g": 0.13,
+      "erro_relativo": 0.018
+     }
+    },
+    "18103": {
+     "embb": {
+      "f": 0.58,
+      "g": 0.39,
+      "erro_relativo": 0.007
+     },
+     "outra": {
+      "f": 0.49,
+      "g": 0.13,
+      "erro_relativo": 0.022
+     }
+    },
+    "18104": {
+     "embb": {
+      "f": 0.61,
+      "g": 0.4,
+      "erro_relativo": 0.02
+     },
+     "outra": {
+      "f": 0.54,
+      "g": 0.12,
+      "erro_relativo": 0.022
+     }
+    },
+    "18105": {
+     "embb": {
+      "f": 0.55,
+      "g": 0.4,
+      "erro_relativo": 0.003
+     },
+     "outra": {
+      "f": 0.54,
+      "g": 0.12,
+      "erro_relativo": 0.019
+     }
+    },
+    "18190": {
+     "embb": {
+      "f": 0.55,
+      "g": 0.44,
+      "erro_relativo": 0.001
+     },
+     "outra": {
+      "f": 0.58,
+      "g": 0.13,
+      "erro_relativo": 0.016
+     }
+    },
+    "18200": {
+     "embb": {
+      "f": 0.99,
+      "g": 0.61,
+      "erro_relativo": 0.008
+     },
+     "outra": {
+      "f": 0.46,
+      "g": 0.17,
+      "erro_relativo": 0.0
+     }
+    }
+   }
+  },
+  {
+   "cenario": "S8E",
+   "pontos_dos_ues": [
+    [
+     15,
+     15
+    ],
+    [
+     15,
+     -15
+    ],
+    [
+     35,
+     0
+    ]
+   ],
+   "oferta_mbps": {
+    "embb": 300.0018310658634,
+    "outra": 90.00021972709894
+   },
+   "ues_por_fatia": {
+    "embb": 2,
+    "outra": 1
+   },
+   "janelas": 365,
+   "tetos": [
+    {
+     "teto_embb_pct": 35.0,
+     "janelas": 18,
+     "embb_mbps": 78.5,
+     "outra_mbps": 69.7,
+     "previsto": {
+      "embb": 70.3,
+      "outra": 62.1
+     }
+    },
+    {
+     "teto_embb_pct": 40.0,
+     "janelas": 244,
+     "embb_mbps": 79.5,
+     "outra_mbps": 62.0,
+     "previsto": {
+      "embb": 80.3,
+      "outra": 62.1
+     }
+    },
+    {
+     "teto_embb_pct": 70.0,
+     "janelas": 1,
+     "embb_mbps": 205.4,
+     "outra_mbps": 77.5,
+     "previsto": {
+      "embb": 140.5,
+      "outra": 56.9
+     }
+    },
+    {
+     "teto_embb_pct": 73.0,
+     "janelas": 1,
+     "embb_mbps": 225.7,
+     "outra_mbps": 73.3,
+     "previsto": {
+      "embb": 146.5,
+      "outra": 51.2
+     }
+    },
+    {
+     "teto_embb_pct": 79.0,
+     "janelas": 1,
+     "embb_mbps": 231.7,
+     "outra_mbps": 53.9,
+     "previsto": {
+      "embb": 158.6,
+      "outra": 39.9
+     }
+    },
+    {
+     "teto_embb_pct": 81.0,
+     "janelas": 1,
+     "embb_mbps": 236.8,
+     "outra_mbps": 49.1,
+     "previsto": {
+      "embb": 162.6,
+      "outra": 36.1
+     }
+    },
+    {
+     "teto_embb_pct": 82.0,
+     "janelas": 4,
+     "embb_mbps": 238.0,
+     "outra_mbps": 45.6,
+     "previsto": {
+      "embb": 164.6,
+      "outra": 34.2
+     }
+    },
+    {
+     "teto_embb_pct": 83.0,
+     "janelas": 4,
+     "embb_mbps": 178.1,
+     "outra_mbps": 31.4,
+     "previsto": {
+      "embb": 166.6,
+      "outra": 32.3
+     }
+    },
+    {
+     "teto_embb_pct": 85.0,
+     "janelas": 3,
+     "embb_mbps": 240.9,
+     "outra_mbps": 37.3,
+     "previsto": {
+      "embb": 170.6,
+      "outra": 28.5
+     }
+    },
+    {
+     "teto_embb_pct": 86.0,
+     "janelas": 5,
+     "embb_mbps": 240.5,
+     "outra_mbps": 35.3,
+     "previsto": {
+      "embb": 172.6,
+      "outra": 26.6
+     }
+    },
+    {
+     "teto_embb_pct": 87.0,
+     "janelas": 3,
+     "embb_mbps": 241.4,
+     "outra_mbps": 31.7,
+     "previsto": {
+      "embb": 174.7,
+      "outra": 24.7
+     }
+    },
+    {
+     "teto_embb_pct": 89.0,
+     "janelas": 1,
+     "embb_mbps": 162.2,
+     "outra_mbps": 15.9,
+     "previsto": {
+      "embb": 178.7,
+      "outra": 20.9
+     }
+    },
+    {
+     "teto_embb_pct": 90.0,
+     "janelas": 79,
+     "embb_mbps": 188.1,
+     "outra_mbps": 19.1,
+     "previsto": {
+      "embb": 180.7,
+      "outra": 19.0
+     }
+    }
+   ],
+   "ajuste": {
+    "embb": {
+     "f": 0.55,
+     "g": 0.5,
+     "erro_relativo": 0.037
+    },
+    "outra": {
+     "f": 0.52,
+     "g": 0.17,
+     "erro_relativo": 0.021
+    }
+   },
+   "ajuste_por_semente": {
+    "18101": {
+     "embb": {
+      "f": 0.57,
+      "g": 0.46,
+      "erro_relativo": 0.001
+     },
+     "outra": {
+      "f": 0.77,
+      "g": 0.16,
+      "erro_relativo": 0.026
+     }
+    },
+    "18102": {
+     "embb": {
+      "f": 0.54,
+      "g": 0.45,
+      "erro_relativo": 0.008
+     },
+     "outra": {
+      "f": 0.4,
+      "g": 0.17,
+      "erro_relativo": 0.02
+     }
+    },
+    "18103": {
+     "embb": {
+      "f": 0.9,
+      "g": 0.66,
+      "erro_relativo": 0.002
+     },
+     "outra": {
+      "f": 0.69,
+      "g": 0.23,
+      "erro_relativo": 0.014
+     }
+    },
+    "18104": {
+     "embb": {
+      "f": 0.41,
+      "g": 0.17,
+      "erro_relativo": 0.002
+     },
+     "outra": {
+      "f": 0.26,
+      "g": 0.17,
+      "erro_relativo": 0.012
+     }
+    },
+    "18105": {
+     "embb": {
+      "f": 0.58,
+      "g": 0.53,
+      "erro_relativo": 0.057
+     },
+     "outra": {
+      "f": 0.57,
+      "g": 0.16,
+      "erro_relativo": 0.044
+     }
+    }
+   }
+  }
+ ]
+}

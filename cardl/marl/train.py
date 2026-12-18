@@ -29,6 +29,7 @@ import numpy as np
 from cardl.marl.baselines import BASELINES
 from cardl.marl.env import N_AGENTS, SLOTS, CalibratedSliceEnv, EnvConfig, canonical_order
 from cardl.marl.env_celula import CELULA_V3, CellConfig, MeasuredRule, kpm_rule, oracle
+from cardl.marl.env_feixes import CELULA_V4, BeamConfig
 from cardl.marl.mappo import MAPPO, MappoConfig, dims_of
 
 REPO = Path(__file__).resolve().parents[2]
@@ -152,12 +153,12 @@ def greedy_policy(agent: MAPPO) -> Callable[[CalibratedSliceEnv], List[int]]:
 
 def env_config(interface: Optional[str]):
     """Ambiente em que um checkpoint da família A é treinado e avaliado."""
-    return CellConfig() if interface == CELULA_V3 else EnvConfig(motor=interface is not None)
+    return CellConfig() if interface == CELULA_V3 else BeamConfig() if interface == CELULA_V4 else EnvConfig(motor=interface is not None)
 
 
 def references(interface: Optional[str]) -> Dict[str, Callable]:
     """B0–B3 e, com um teto por célula, a regra fixa sobre o mesmo KPM e o limite superior de uma janela."""
-    return {**BASELINES, **({"REGRA_KPM": kpm_rule, "REGRA_MEDIDA": MeasuredRule(), "LIMITE": oracle} if interface == CELULA_V3 else {})}
+    return {**BASELINES, **({"REGRA_KPM": kpm_rule, "REGRA_MEDIDA": MeasuredRule(), "LIMITE": oracle} if interface in (CELULA_V3, CELULA_V4) else {})}
 
 
 def set_determinism(seed: int) -> None:
@@ -235,10 +236,11 @@ def main(argv=None) -> int:
     p.add_argument("--out", default=str(REPO / "experiments" / "training"))
     p.add_argument("--motor", action="store_true", help="treina nas condições do uso real (docs/05 §7)")
     p.add_argument("--celula", action="store_true", help="um teto por célula e KPM por fatia (docs/05 §8)")
+    p.add_argument("--feixes", action="store_true", help="--celula com feixes e as vazões já medidas (docs/05 §10)")
     args = p.parse_args(argv)
     for seed in args.seeds:
-        if args.celula:
-            m = train_seed(seed, args.episodes or TREINO_V3["episodes"], Path(args.out), CellConfig(),
+        if args.celula or args.feixes:
+            m = train_seed(seed, args.episodes or TREINO_V3["episodes"], Path(args.out), BeamConfig() if args.feixes else CellConfig(),
                            MappoConfig(gamma=TREINO_V3["gamma"], per_agent=TREINO_V3["per_agent"]), TREINO_V3["episodes_per_update"])
         else:
             m = train_seed(seed, args.episodes or 400, Path(args.out), EnvConfig(motor=args.motor), MappoConfig())

@@ -369,3 +369,66 @@ python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_*
 - A rede não foi simulada de novo. Depois da primeira escolha diferente, as propostas das xApps também mudariam.
 - Se um teto parecido nunca esteve em vigor, não há medida, e vale a conta antiga.
 - Estes cálculos e a suíte de testes (93 testes) usaram o armazenamento em memória do `ricsdl`, e não o DBaaS do cluster.
+
+## 10. Ambiente com feixes e com as vazões já medidas (2026-12-17)
+
+**Em resumo.** O ambiente da §8 não tem feixes, e o modelo nunca viu o histórico de medidas que a regra em uso (§9) aproveita. O ambiente novo, `celula-v4` (`cardl/marl/env_feixes.py`, opção `--feixes`), tem os dois, calibrados no S8 do NORI. Nenhum modelo foi treinado para uso: houve só um ensaio, fora do critério, que mostrou que o treino funciona. O critério do treino de verdade está fixado abaixo.
+
+**O que o NORI mostra.** No 5G-LENA, o agendador divide os símbolos de cada slot entre os feixes ativos pela carga em fila (`LOAD_BASED`), e o teto da fatia vale dentro de cada feixe. Com as fatias em direções diferentes, a cota de uma fatia rende menos do que a eficiência média da célula promete. O ajuste por disposição dos UEs foi `vazão = mín(oferta, R × mín(f × cota, g))`, com R = 365 Mb/s (um UE com a célula inteira):
+
+| Carga | Disposição dos UEs | Janelas | `f` eMBB | `f` outra | Teto `g` da outra fatia | Erro médio do ajuste |
+| :-- | :-- | --: | --: | --: | --: | --: |
+| S8, S8B | eMBB e URLLC na mesma direção | 2.214 | 1,0 | 0,97 a 0,99 | 40 % (o limite de um UE) | até 1,5 % |
+| S8C | os quatro UEs no mesmo ponto | 833 | 1,0 | sempre atendida | — | até 1,7 % |
+| S8D | eMBB a 0°, 90° e −90°; URLLC a 0° | 958 | 0,60 (0,52 a 0,99) | 0,53 (0,46 a 0,69) | 13 % | 5,2 % |
+| S8E | eMBB a 45° e −45°; URLLC a 0° | 365 | 0,55 (0,41 a 0,90) | 0,52 (0,26 a 0,77) | 17 % | 3,7 % |
+
+Descrição: janelas com o mesmo teto da anterior, a partir de t = 3 s, das execuções `s8tb_*`, `s8rm_*`, `s8mappo_*`, `uso_*`, `e1val_*` e `regra_*` da Fase 1. `f` é a fração da cota que vira vazão; entre parênteses, a faixa por semente. `f` = 1 é o modelo da §8. Fonte: `experiments/closed_loop/resposta_feixes_s8.json`. A semente 18200 da S8D teve canal bom nos quatro UEs e se comportou como a S8C (`f` perto de 1): o canal muda o efeito dos feixes de uma semente para outra.
+
+**O ambiente novo** (`BeamCellEnv`, herda o da §8):
+
+- **feixes:** em metade das células, as fatias ficam em feixes diferentes, com `f` sorteado entre 0,4 e 1,0 para cada fatia e teto próprio entre 10 e 55 % dos PRBs. Na outra metade, `f` = 1, como na §8. O uso de PRB do KPM segue `vazão / (eficiência × f^0,5)`, ajustado na S8D e na S8E;
+- **o que o ator vê a mais:** para cada candidata, a satisfação de cada fatia que a regra com medidas estima para aquele teto (`cap_estimate`, a mesma conta da regra), se a estimativa vem de medida (o teto já medido, entre dois medidos ou fora da faixa), e quantos tetos já foram medidos com a carga atual. O motor guarda as medidas a cada janela, como faz para a `regra_medida`;
+- **sem mudança na v3:** os episódios do `celula-v3` saem idênticos aos de antes (conferido em 30 sementes), e os checkpoints `celula-v3` continuam carregando.
+
+**Testes** (`tests/test_env_feixes.py`, 11 testes; suíte inteira com 104, usando o DBaaS do cluster):
+
+- com os parâmetros ajustados, o ambiente reproduz a menos de 5 % as vazões médias da S8D e da S8E com 40 e 90 %, e o uso de PRB a menos de 20 % (o pior caso é a S8D com 90 %: 0,48 contra 0,59);
+- com `f` = 1, a resposta é a da §8;
+- o motor e o treino montam a mesma observação, com o histórico guardado janela a janela;
+- reproduz o defeito da §9: medida a célula com 40 %, a eficiência média promete à URLLC com 10 % mais de 1,5 vez o que ela recebe;
+- sem feixes, as duas regras empatam; com feixes, a regra com medidas viola menos o SLA crítico.
+
+**Referências no ambiente novo**, em 200 episódios de ensaio (7201 a 7400):
+
+| Política | Recompensa (ambiente do treino) | Violação evitável | Recompensa (só feixes) | Violação evitável (só feixes) |
+| :-- | --: | --: | --: | --: |
+| Limite superior de uma janela | 26,89 | 1,2 % | 23,89 | 1,0 % |
+| Ensaio do modelo (semente 99) | 26,19 | 1,5 % | 22,75 | 2,0 % |
+| Regra com medidas (em uso) | 25,88 | 2,5 % | 22,77 | 4,4 % |
+| Regra sem medidas | 25,82 | 3,5 % | 22,53 | 6,2 % |
+| RDL-N1 (B3) | 25,39 | 12,4 % | 22,32 | 13,9 % |
+
+Descrição: mesmos episódios para todas as políticas. "Só feixes" põe as fatias em feixes diferentes em todas as células. O ensaio treinou a semente 99 por 8.000 episódios (5,5 min na CPU), com o desenho da §8; ele não conta para o critério e não vai a uso. Fonte: `experiments/training_feixes/ensaio.json`. No ensaio, o modelo ficou 0,31 acima da regra em uso no ambiente do treino (IC 95 %: −0,07 a 0,69) e empatou só com feixes (−0,02; IC −0,43 a 0,41), com menos violação.
+
+**Critério, fixado antes do treino** (`experiments/closed_loop/comparar_feixes.py`):
+
+1. treino com as sementes 201, 202 e 203, 8.000 episódios cada, com o desenho da §8 (`TREINO_V3`); escolha pela regra da §3, com 200 episódios de validação (8201 a 8400);
+2. teste em 1.000 episódios nunca vistos (9301 a 10300), no ambiente do treino e só com feixes;
+3. aprovado para um teste no RIC real só se: violação evitável de no máximo 5 % nos dois; no ambiente do treino, recompensa acima da RDL-N1 **e** da regra em uso, com o IC 95 % da diferença todo acima de zero; só com feixes, o limite inferior do IC 95 % da diferença para a regra em uso acima de −0,3 por episódio (cerca de 1,3 % da recompensa dela) e violação não maior que a dela.
+
+Aprovado, o modelo vai a um pré-registro próprio no RIC real (S8, S8B, S8C, S8D e S8E, braços regra em uso, modelo e RDL-N1, sementes novas). Só entra em uso se superar a regra em uso lá. Reprovado, o resultado é registrado do mesmo jeito.
+
+```bash
+python experiments/closed_loop/resposta_feixes.py <execuções>/s8tb_* <execuções>/s8rm_* ... --out experiments/closed_loop/resposta_feixes_s8.json
+python -m cardl.marl.train --feixes --seeds 201 202 203 --out experiments/training_feixes
+python -m cardl.marl.select --training-dir experiments/training_feixes --seeds 201 202 203 --out experiments/training_feixes/selection.json
+python experiments/closed_loop/comparar_feixes.py --selecao experiments/training_feixes/selection.json --out experiments/training_feixes/comparacao.json
+```
+
+**Limites.**
+
+- A resposta da RAN continua um modelo, ajustado em duas disposições com feixes separados (S8D e S8E) e uma célula só. Outras disposições, mobilidade e várias células não foram medidas.
+- O uso de PRB do modelo erra até 19 % na S8D com 90 %.
+- Na S8E, a outra fatia teve `f` de 0,26 numa semente, abaixo da faixa sorteada (0,4 a 1,0).
+- Só cerca de 10 % das disputas do ambiente têm dois tetos ou mais medidos com a mesma carga: o histórico pesa pouco, como no RIC real.
