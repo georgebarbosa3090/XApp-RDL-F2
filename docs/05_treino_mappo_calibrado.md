@@ -372,7 +372,7 @@ python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_*
 
 ## 10. Ambiente com feixes e com as vazões já medidas (2026-12-17)
 
-**Em resumo.** O ambiente da §8 não tem feixes, e o modelo nunca viu o histórico de medidas que a regra em uso (§9) aproveita. O ambiente novo, `celula-v4` (`cardl/marl/env_feixes.py`, opção `--feixes`), tem os dois, calibrados no S8 do NORI. O critério foi fixado antes do treino. No treino de verdade, o modelo teve mais recompensa que a regra em uso, mas violou mais o SLA crítico (5,01 % só com feixes) e **foi reprovado**: a regra com medidas continua em uso. A rodada 2, com o treino na ordem em que o motor apresenta as candidatas e limite de custo de 2 %, está preparada e não foi rodada.
+**Em resumo.** O ambiente da §8 não tem feixes, e o modelo nunca viu o histórico de medidas que a regra em uso (§9) aproveita. O ambiente novo, `celula-v4` (`cardl/marl/env_feixes.py`, opção `--feixes`), tem os dois, calibrados no S8 do NORI. O critério foi fixado antes do treino. No treino de verdade, o modelo teve mais recompensa que a regra em uso, mas violou mais o SLA crítico (5,01 % só com feixes) e **foi reprovado**: a regra com medidas continua em uso. A rodada 2, com o treino na ordem em que o motor apresenta as candidatas e limite de custo de 2 %, **foi aprovada** no ambiente simulado: o modelo `5c520b41…` teve mais recompensa que a regra em uso (+0,43 e +0,44 só com feixes, IC todo acima de zero) e violou menos o SLA crítico (0,8 % contra 2,4 %; 1,0 % contra 3,7 % só com feixes). Ele não está em uso: falta o pré-registro no RIC real.
 
 **O que o NORI mostra.** No 5G-LENA, o agendador divide os símbolos de cada slot entre os feixes ativos pela carga em fila (`LOAD_BASED`), e o teto da fatia vale dentro de cada feixe. Com as fatias em direções diferentes, a cota de uma fatia rende menos do que a eficiência média da célula promete. O ajuste por disposição dos UEs foi `vazão = mín(oferta, R × mín(f × cota, g))`, com R = 365 Mb/s (um UE com a célula inteira):
 
@@ -444,7 +444,7 @@ Leitura:
 2. **Na validação a semente 201 já era a que mais violava** (3,7 %, contra 1,8 % da 202 e 2,0 % da 203). A regra da §3 escolhe pela recompensa entre as elegíveis e não olha a violação além do limite. Trocar de semente agora, depois de ver o teste, seria escolher pelo resultado; o critério não permite.
 3. **O que o resultado sugere para um próximo treino**, a decidir antes de rodar: um limite de custo menor no CMDP (por exemplo 2 %, perto da regra em uso), ou um critério de seleção que exija violação não maior que a da regra na validação. Qualquer um dos dois precisa de critério novo, fixado antes, e de sementes novas.
 
-### Rodada 2: preparada, não rodada (2026-12-17)
+### Rodada 2: preparação (2026-12-17)
 
 **O que a rodada 1 mostrou, além do resultado.** Duas diferenças entre o treino e o uso, medidas com o modelo da semente 201 em 100 episódios de ensaio (7401 a 7500):
 
@@ -496,3 +496,38 @@ python experiments/closed_loop/comparar_feixes.py --rodada 2 --selecao experimen
 - O uso de PRB do modelo erra até 19 % na S8D com 90 %.
 - Na S8E, a outra fatia teve `f` de 0,26 numa semente, abaixo da faixa sorteada (0,4 a 1,0).
 - Só cerca de 10 % das disputas do ambiente têm dois tetos ou mais medidos com a mesma carga: o histórico pesa pouco, como no RIC real.
+
+### Resultado da rodada 2: aprovado no ambiente simulado (2026-12-17)
+
+Rodada em 17/12, das 22:17 às 22:44, com a F2 em `482fc15` limpa (`cluster-leve/treino_feixes_r2.sh`, log em `cluster-leve/resultados/treino_feixes_r2.log`).
+
+**Seleção** (validação 8401 a 8600, regra com medidas: recompensa 25,28, violação evitável 2,1 %):
+
+| Semente | Recompensa | Violação evitável | Elegível |
+| --: | --: | --: | :-: |
+| 211 | 25,35 | 1,3 % | sim |
+| 212 | 25,06 | 0,4 % | sim |
+| **213** | **25,67** | **1,0 %** | sim, escolhida |
+
+Descrição: as três ficaram com violação de até 5 % e abaixo da regra em uso; a regra escolhe a maior recompensa entre as elegíveis. Checkpoint escolhido: `5c520b41…` (`experiments/training_feixes_r2/mappo_seed213/actor_critic.pt`).
+
+**Teste** (1.000 episódios nunca usados, 11301 a 12300):
+
+| Política | Recompensa (ambiente do treino) | Violação evitável | Recompensa (só feixes) | Violação evitável (só feixes) |
+| :-- | --: | --: | --: | --: |
+| Limite superior de uma janela | 26,38 | 1,4 % | 23,85 | 1,6 % |
+| **Modelo `5c520b41…`** | **25,99** | **0,8 %** | **23,46** | **1,0 %** |
+| Regra com medidas (em uso) | 25,56 | 2,4 % | 23,02 | 3,7 % |
+| Regra com KPM | 25,33 | 3,6 % | 22,59 | 6,2 % |
+| RDL-N1 (B3) | 25,07 | 13,3 % | 22,39 | 15,1 % |
+| B2 | 24,77 | 0,8 % | 22,58 | 0,8 % |
+
+Descrição: mesmos episódios para todas as políticas. Diferença do modelo para a regra em uso: +0,43 no ambiente do treino (IC 95 %: 0,26 a 0,61) e +0,44 só com feixes (IC 0,25 a 0,63); para a RDL-N1, +0,92 (IC 0,75 a 1,11) e +1,07 (IC 0,87 a 1,28); para o limite superior, −0,39 (IC −0,55 a −0,23). Fonte: `experiments/training_feixes_r2/comparacao.json`.
+
+**Critério:** os seis itens passaram (violação de até 5 % nos dois conjuntos; acima da RDL-N1 e da regra em uso com IC todo acima de zero; só com feixes, não pior que a regra e com violação não maior; violação no treino não maior que a da regra). **Aprovado para um teste no RIC real.**
+
+Leitura:
+
+1. As duas mudanças fizeram o que o ensaio sugeria: a violação caiu para menos da metade da regra em uso nos dois conjuntos, e a recompensa ficou acima dela com folga, ao contrário da rodada 1.
+2. O modelo segue abaixo do limite superior de uma janela (−0,39): sobra espaço, e a diferença tem o mesmo tamanho nos dois conjuntos.
+3. A aprovação vale para o ambiente simulado. O modelo não está em uso: o passo seguinte é um pré-registro no RIC real (S8 a S8E), com critério fixado antes, como nos pré-registros 15 e 16. Até lá, a regra com medidas continua em uso.

@@ -1,0 +1,233 @@
+{
+ "schema": "xapp-rdl-f2/comparacao-feixes/v1",
+ "rodada": 2,
+ "ensaio": false,
+ "sementes": [
+  11301,
+  12300
+ ],
+ "checkpoint": "experiments/training_feixes_r2/mappo_seed213/actor_critic.pt",
+ "checkpoint_sha256": "5c520b411529e16ce5fd43c97ee02c0aab6dfb07b4e31bcbd2d0ec30c841d21e",
+ "margem_feixes": 0.3,
+ "treino": {
+  "metricas": {
+   "MODELO": {
+    "episode_reward_mean": 25.99,
+    "episode_reward_sd": 5.6119,
+    "critical_sla_violation_rate": 0.0082,
+    "active_prb_ratio_mean": 0.4055,
+    "critical_satisfaction_mean": 0.9,
+    "embb_satisfaction_mean": 0.6669,
+    "cap_changes_per_step": 0.1331
+   },
+   "B0": {
+    "episode_reward_mean": 24.7472,
+    "episode_reward_sd": 5.8013,
+    "critical_sla_violation_rate": 0.0088,
+    "active_prb_ratio_mean": 0.3808,
+    "critical_satisfaction_mean": 0.896,
+    "embb_satisfaction_mean": 0.6348,
+    "cap_changes_per_step": 0.2086
+   },
+   "B1": {
+    "episode_reward_mean": 24.74,
+    "episode_reward_sd": 5.7995,
+    "critical_sla_violation_rate": 0.0083,
+    "active_prb_ratio_mean": 0.3813,
+    "critical_satisfaction_mean": 0.895,
+    "embb_satisfaction_mean": 0.6343,
+    "cap_changes_per_step": 0.2094
+   },
+   "B2": {
+    "episode_reward_mean": 24.7726,
+    "episode_reward_sd": 5.7867,
+    "critical_sla_violation_rate": 0.0077,
+    "active_prb_ratio_mean": 0.3817,
+    "critical_satisfaction_mean": 0.8959,
+    "embb_satisfaction_mean": 0.6353,
+    "cap_changes_per_step": 0.2015
+   },
+   "B3": {
+    "episode_reward_mean": 25.0669,
+    "episode_reward_sd": 5.7605,
+    "critical_sla_violation_rate": 0.1332,
+    "active_prb_ratio_mean": 0.4019,
+    "critical_satisfaction_mean": 0.841,
+    "embb_satisfaction_mean": 0.6937,
+    "cap_changes_per_step": 0.1095
+   },
+   "REGRA_KPM": {
+    "episode_reward_mean": 25.3326,
+    "episode_reward_sd": 5.7692,
+    "critical_sla_violation_rate": 0.0359,
+    "active_prb_ratio_mean": 0.399,
+    "critical_satisfaction_mean": 0.8929,
+    "embb_satisfaction_mean": 0.655,
+    "cap_changes_per_step": 0.1209
+   },
+   "REGRA_MEDIDA": {
+    "episode_reward_mean": 25.558,
+    "episode_reward_sd": 5.7626,
+    "critical_sla_violation_rate": 0.0244,
+    "active_prb_ratio_mean": 0.3997,
+    "critical_satisfaction_mean": 0.9004,
+    "embb_satisfaction_mean": 0.6569,
+    "cap_changes_per_step": 0.1359
+   },
+   "LIMITE": {
+    "episode_reward_mean": 26.3777,
+    "episode_reward_sd": 5.5169,
+    "critical_sla_violation_rate": 0.0143,
+    "active_prb_ratio_mean": 0.4169,
+    "critical_satisfaction_mean": 0.91,
+    "embb_satisfaction_mean": 0.6787,
+    "cap_changes_per_step": 0.1074
+   }
+  },
+  "diferenca_do_modelo": {
+   "B3": {
+    "media": 0.9231,
+    "ic95": [
+     0.7455,
+     1.1056
+    ]
+   },
+   "REGRA_KPM": {
+    "media": 0.6574,
+    "ic95": [
+     0.4802,
+     0.8386
+    ]
+   },
+   "REGRA_MEDIDA": {
+    "media": 0.4321,
+    "ic95": [
+     0.2587,
+     0.6109
+    ]
+   },
+   "LIMITE": {
+    "media": -0.3877,
+    "ic95": [
+     -0.5529,
+     -0.2254
+    ]
+   }
+  }
+ },
+ "so_feixes": {
+  "metricas": {
+   "MODELO": {
+    "episode_reward_mean": 23.4601,
+    "episode_reward_sd": 5.6048,
+    "critical_sla_violation_rate": 0.0103,
+    "active_prb_ratio_mean": 0.3577,
+    "critical_satisfaction_mean": 0.8686,
+    "embb_satisfaction_mean": 0.583,
+    "cap_changes_per_step": 0.1344
+   },
+   "B0": {
+    "episode_reward_mean": 22.577,
+    "episode_reward_sd": 5.8074,
+    "critical_sla_violation_rate": 0.0092,
+    "active_prb_ratio_mean": 0.3409,
+    "critical_satisfaction_mean": 0.8691,
+    "embb_satisfaction_mean": 0.5603,
+    "cap_changes_per_step": 0.209
+   },
+   "B1": {
+    "episode_reward_mean": 22.5843,
+    "episode_reward_sd": 5.7591,
+    "critical_sla_violation_rate": 0.009,
+    "active_prb_ratio_mean": 0.3415,
+    "critical_satisfaction_mean": 0.8699,
+    "embb_satisfaction_mean": 0.5588,
+    "cap_changes_per_step": 0.2091
+   },
+   "B2": {
+    "episode_reward_mean": 22.5782,
+    "episode_reward_sd": 5.7498,
+    "critical_sla_violation_rate": 0.0077,
+    "active_prb_ratio_mean": 0.3418,
+    "critical_satisfaction_mean": 0.8683,
+    "embb_satisfaction_mean": 0.5607,
+    "cap_changes_per_step": 0.2039
+   },
+   "B3": {
+    "episode_reward_mean": 22.3873,
+    "episode_reward_sd": 5.8038,
+    "critical_sla_violation_rate": 0.1505,
+    "active_prb_ratio_mean": 0.3531,
+    "critical_satisfaction_mean": 0.8067,
+    "embb_satisfaction_mean": 0.6044,
+    "cap_changes_per_step": 0.1074
+   },
+   "REGRA_KPM": {
+    "episode_reward_mean": 22.5881,
+    "episode_reward_sd": 5.725,
+    "critical_sla_violation_rate": 0.0624,
+    "active_prb_ratio_mean": 0.3483,
+    "critical_satisfaction_mean": 0.8508,
+    "embb_satisfaction_mean": 0.5703,
+    "cap_changes_per_step": 0.1095
+   },
+   "REGRA_MEDIDA": {
+    "episode_reward_mean": 23.0164,
+    "episode_reward_sd": 5.7394,
+    "critical_sla_violation_rate": 0.0374,
+    "active_prb_ratio_mean": 0.3507,
+    "critical_satisfaction_mean": 0.8676,
+    "embb_satisfaction_mean": 0.5712,
+    "cap_changes_per_step": 0.1237
+   },
+   "LIMITE": {
+    "episode_reward_mean": 23.8531,
+    "episode_reward_sd": 5.5587,
+    "critical_sla_violation_rate": 0.0159,
+    "active_prb_ratio_mean": 0.3742,
+    "critical_satisfaction_mean": 0.8803,
+    "embb_satisfaction_mean": 0.5942,
+    "cap_changes_per_step": 0.1022
+   }
+  },
+  "diferenca_do_modelo": {
+   "B3": {
+    "media": 1.0728,
+    "ic95": [
+     0.8679,
+     1.2824
+    ]
+   },
+   "REGRA_KPM": {
+    "media": 0.872,
+    "ic95": [
+     0.6762,
+     1.0681
+    ]
+   },
+   "REGRA_MEDIDA": {
+    "media": 0.4437,
+    "ic95": [
+     0.2545,
+     0.6305
+    ]
+   },
+   "LIMITE": {
+    "media": -0.393,
+    "ic95": [
+     -0.5682,
+     -0.2153
+    ]
+   }
+  }
+ },
+ "criterio": {
+  "treino_violacao_nao_maior": true,
+  "violacao_ate_5pct": true,
+  "acima_da_rdl_n1": true,
+  "acima_da_regra_em_uso": true,
+  "feixes_nao_pior_que_a_regra": true,
+  "feixes_violacao_nao_maior": true
+ },
+ "aprovado": true
+}
