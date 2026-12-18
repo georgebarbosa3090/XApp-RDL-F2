@@ -471,3 +471,15 @@ Descrição: `experiments/training_celula/comparacao_n2.json`.
 - **Guardas:** a coleta só começa com a Fase 2 sem alterações locais e com o commit dela num ramo remoto.
 - **Estimativa, pelas taxas do nori3:** cerca de 20 sorteios fora da escolha da RDL-N1 por execução na família E. Na família B, menos.
 - **Depois da coleta:** levar os registros da `kpm-probe` para o formato de transições do treino das famílias; treinar com a correção pela probabilidade registrada; e só então abrir um pré-registro, com a regra com medidas como referência.
+
+### 10.6 Conversão dos registros do RIC para o treino das famílias (2026-12-18)
+
+As execuções com o RIC real não gravam `raw/closed_loop_log.jsonl`. O registro delas é o da `kpm-probe`. O leitor `experiments/closed_loop/extrair_transicoes_ric.py` monta, janela a janela, o mesmo formato da malha nativa. Ele grava as mesmas saídas de `extrair_transicoes.py` (`transicoes.jsonl`, `handovers.jsonl` e `manifesto.json`), que `cardl.marl.train_familias` lê sem mudança.
+
+- **KPM da janela:** as Indications que a RDL usou, casadas pelo sha256 registrado na decisão.
+- **Unidades:** as do patch 0005 do NORI v3.00. O uso de PRB é `PrbUsedDl / PrbAvailDl`, a vazão chega em kb/s e o atraso em unidades de 0,1 ms.
+- **Demanda por UE:** pelo perfil da fatia no cenário resolvido.
+- **Ações aplicadas:** só os controles com ACK. Cada ação conta uma vez por janela.
+- **Execuções:** só entram as que têm a conferência válida. O manifesto registra o commit da Fase 2 e o ε de cada execução, além dos sorteios por família.
+- **Teste:** um recorte real da execução `nori3_S2_N12_seed9904`, com as janelas até 8,0 s (`tests/dados/ric_recorte`).
+- **Prova com execuções reais:** duas do S6E com 8 xApps e uma do S2. Deram 143 transições, com 155 resoluções da família E e 68 da B, e os contextos e efeitos do treino das famílias foram montados sem erro.
