@@ -369,3 +369,117 @@ python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_*
 - A rede não foi simulada de novo. Depois da primeira escolha diferente, as propostas das xApps também mudariam.
 - Se um teto parecido nunca esteve em vigor, não há medida, e vale a conta antiga.
 - Estes cálculos e a suíte de testes (93 testes) usaram o armazenamento em memória do `ricsdl`, e não o DBaaS do cluster.
+
+## 10. Quatro testes para melhorar a RDL-N2 (2026-12-18)
+
+**Pedido do autor.** Atacar quatro pontos da RDL-N2. Esta seção registra o desenho e o critério **antes** dos treinos definitivos; o resultado entra depois, sem mudar o critério.
+
+| Ponto | Pergunta | Como se testa |
+| :-- | :-- | :-- |
+| Bandido contextual | O ganho do modelo sobre a regra é pequeno (0,17 de recompensa na §8). Um método que decide cada janela sozinho alcança o MAPPO? Se sim, o horizonte temporal do MAPPO não está compensando. | `LINUCB` (`cardl/marl/bandit.py`) |
+| IPPO | O MAPPO tem crítico central, mas só dois agentes, um por célula. O crítico central faz diferença? | `MappoConfig.ippo`: troca só o crítico |
+| Ampliar o MAPPO | Hoje o motor só o consulta em conflito de cota de PRB. O que fica de fora? | levantamento do nori3 (abaixo) |
+| Calibrar a confiança | A probabilidade da ação é comparada com o limiar de 0,5, mas nunca foi calibrada. | temperatura (`calibrar_confianca.py`) |
+
+### 10.1 Bandido contextual e IPPO
+
+- **LinUCB:** braços disjuntos, um por ação. Usa a mesma observação e a mesma máscara do MAPPO, o mesmo sinal por célula e o mesmo custo do CMDP, com o multiplicador de Lagrange no mesmo limite (5 %) e o mesmo passo. Aprende só nos passos com escolha e sem valor futuro. α = 0,5, fixado antes do treino.
+- **IPPO:** tudo igual ao treino da §8 (`TREINO_V3`), exceto o crítico. Cada agente tem um crítico que vê só a própria observação; no MAPPO, o crítico central vê o estado global, que inclui a carga e a eficiência das duas células.
+- **Treino e seleção:** sementes 101, 102 e 103, com 8.000 episódios cada; seleção pela regra da §3 (validação em 8001–8100, violação evitável até 5 %, maior recompensa).
+- **Teste:** 1.000 episódios nunca usados (11201–12200), com diferenças pareadas por episódio e IC 95 % por reamostragem. O MAPPO de referência é o selecionado na §8 (semente 103, `60e5f053…`), como o motor decide.
+- **Critério** (`experiments/closed_loop/comparar_n2.py`):
+  1. o horizonte do MAPPO compensa só se `MAPPO − LINUCB` tiver o IC 95 % todo acima de zero; senão, não compensa;
+  2. o crítico central faz diferença só se `MAPPO − IPPO` tiver o IC 95 % todo acima de zero; todo abaixo, o IPPO é melhor; cruzando o zero, não há diferença detectável;
+  3. as comparações só valem para políticas com violação evitável de até 5 % no teste.
+
+### 10.2 Calibração da confiança
+
+O acerto é ficar a menos de 0,02 da melhor opção da janela, nas disputas em que a escolha importa, sobre a trajetória do próprio motor. A temperatura divide os logits só na probabilidade comparada com o limiar; a ação escolhida não muda. `T` é escolhido em 8001–8100, minimizando a log-verossimilhança negativa do acerto. O erro de calibração (ECE, 10 faixas) é medido em 11201–11400, antes e depois, junto com quantas decisões vão à RDL-N1 com o limiar de 0,5. No motor: `CARDL_TEMPERATURE` (padrão 1, sem mudança).
+
+### 10.3 Ampliar o MAPPO: o que fica de fora no nori3
+
+Nas 55 execuções N12 válidas do nori3 (S1–S5, S7 e S6E, sementes 9901–9905), 3.719 conflitos subiram à RDL-N2. O MAPPO decidiu 1.415; 2.304 voltaram à RDL-N1:
+
+| Família | Conflitos devolvidos | Principais pares de xApps | Motivo |
+| :-- | --: | :-- | :-- |
+| E (potência, direto) | 1.381 | Beamformer × CCO (1.300), CCO × Energy Saver (81) | parâmetro fora do escopo |
+| B (cota de PRB × potência, indireto) | 795 | CCO × isac_radar (327), Energy Saver × qSlice (129), Beamformer × CCO × isac_radar (125) | tipo fora do escopo |
+| C, D, M e outros | 128 | handover com cota ou potência | tipo fora do escopo |
+
+Descrição: contagem das resoluções com `level` N2 e origem diferente de `MAPPO` no registro `window_decision` da `kpm-probe`; 2.130 delas são do S6E.
+
+O motor já tem o caminho das famílias (§8 do docs/07), mas no RIC nenhuma política de família está selecionada, e as do treino preliminar viraram regras fixas por falta de contrafactual. Para ampliar com dados é preciso: (1) uma coleta N12X no nori3, com exploração nas famílias E e B, principalmente no S6E; (2) treinar com a correção pela probabilidade registrada (ramo `feat/treino-familias`); (3) um braço próprio, com pré-registro. A coleta é uma campanha e fica para a decisão do autor.
+
+### 10.4 Resultado (2026-12-18)
+
+Treinado no commit `b0d89b9` da Fase 2, com a Fase 1 em `551acaba`, os dois sem alterações locais; aplicação única, sem ajuste depois do critério. Seleção: IPPO, semente 103 (`a8284fe0…`; as três elegíveis); LinUCB, semente 102 (`d2c6e3e7…`; a 101 foi barrada com 5,03 % de violação na validação).
+
+Teste nos 1.000 episódios inéditos (11201–12200):
+
+| Política | Recompensa | Violação evitável | Outra fatia atendida | eMBB atendida | Trocas de teto por janela |
+| :-- | --: | --: | --: | --: | --: |
+| **IPPO** | **28,60** | 2,0 % | 92,3 % | 75,5 % | 0,119 |
+| MAPPO (motor, com reserva) | 28,48 | 1,7 % | 92,1 % | 75,3 % | 0,124 |
+| MAPPO sem reserva | 28,53 | 1,5 % | 92,1 % | 75,5 % | 0,125 |
+| Regra com medidas (em uso) | 28,21 | 0,6 % | 93,2 % | 73,5 % | 0,141 |
+| Regra fixa com o mesmo KPM | 28,19 | 0,9 % | 93,1 % | 73,4 % | 0,128 |
+| LinUCB | 27,96 | 3,9 % | 92,9 % | 72,3 % | 0,100 |
+| RDL-N1 | 27,72 | 11,2 % | 87,5 % | 77,1 % | 0,106 |
+| Melhor escolha de cada janela | 28,79 | 0,8 % | 93,6 % | 75,2 % | 0,109 |
+
+Descrição: `experiments/training_celula/comparacao_n2.json`.
+
+| Diferença | Média | IC 95 % | Relativa |
+| :-- | --: | :-- | --: |
+| MAPPO − LinUCB | +0,51 | 0,34 a 0,69 | +1,8 % |
+| MAPPO − IPPO | −0,12 | −0,21 a −0,03 | −0,4 % |
+| MAPPO − regra com medidas | +0,27 | 0,11 a 0,43 | +0,9 % |
+| IPPO − regra com medidas | +0,38 | 0,23 a 0,55 | +1,4 % |
+| LinUCB − regra com medidas | −0,25 | −0,43 a −0,06 | −0,9 % |
+| MAPPO − RDL-N1 | +0,76 | 0,60 a 0,92 | +2,7 % |
+
+- **Horizonte do MAPPO: compensa.** O bandido fica abaixo do MAPPO e também abaixo da regra com medidas. Decidir cada janela sozinho, sem valor futuro, perde para as duas.
+- **Crítico central: o IPPO supera o MAPPO,** por pouco (0,12, ou 0,4 %). O crítico que vê o estado global das duas células não ajuda aqui. Isso é coerente com o ambiente: as células não interferem uma na outra (§8). O IPPO viola um pouco mais (2,0 % contra 1,7 %), ainda abaixo do limite.
+- **Contra a regra com medidas, em uso:** o IPPO ganha 0,38 e o MAPPO, 0,27, com o IC acima de zero. As regras violam menos e atendem mais a outra fatia; os modelos atendem mais a eMBB.
+
+**Calibração** (`experiments/training_celula/calibracao_confianca.json`; 1.573 disputas na validação e 2.886 no teste):
+
+| Faixa de confiança (sem calibração) | Disputas | Confiança média | Acerto |
+| :-- | --: | --: | --: |
+| 0,5 a 0,6 | 53 | 0,55 | 62 % |
+| 0,6 a 0,7 | 80 | 0,65 | 50 % |
+| 0,7 a 0,8 | 69 | 0,75 | 44 % |
+| 0,8 a 0,9 | 160 | 0,86 | 74 % |
+| 0,9 a 1,0 | 2.524 | 0,99 | 81 % |
+
+- **O modelo é confiante demais.** Em 87 % das disputas a confiança passa de 0,9, mas o acerto nelas é de 81 %. O erro de calibração é 0,18.
+- **Com o limiar de 0,5, nenhuma decisão vai à RDL-N1:** o limiar não faz nada.
+- **Temperatura escolhida: T = 5,99.** O erro de calibração cai para 0,08. A faixa de 0,8 a 0,9 passa a acertar 96 %, e a de 0,9 a 1,0, 97 %.
+- **Com a temperatura e o limiar de 0,5, 3,6 % das decisões iriam à RDL-N1.** Nelas, o modelo acerta 68 % e a RDL-N1, 63 %. Devolver essas decisões piora um pouco o acerto do motor (78,2 % para 78,0 %). Depois de calibrado, o limiar passa a funcionar como sinal, mas a reserva atual (RDL-N1) é pior que o próprio modelo nos casos duvidosos.
+
+**Leitura para a RDL-N2.**
+
+1. O MAPPO deve ficar no lugar de um bandido: o horizonte paga.
+2. O crítico central pode dar lugar ao IPPO, mais simples e um pouco melhor aqui. Antes de trocar, é preciso um ambiente em que as células interfiram, onde o crítico central pode voltar a ajudar.
+3. A confiança deve ser lida com `CARDL_TEMPERATURE=5.99` para que o limiar signifique alguma coisa. A reserva dos casos duvidosos deveria ser a regra com medidas, não a RDL-N1; isso ainda não foi testado.
+4. Nada disso substitui o teste no RIC real. A §8 mostrou que um ganho no ambiente pode não aparecer no NORI. Qualquer troca exige pré-registro próprio, com a regra com medidas como braço de referência.
+
+### 10.5 Coleta N12X no nori3 (decisão do autor, 2026-12-18)
+
+- **Fase 1:** o braço N12X passou a ser aceito na decisão por janela no RIC (commit `db981595`), com ε = 0,5 e a semente da execução. A probabilidade de cada ação vai ao registro de cada resolução (`propensity`, `action_probabilities` e `explore_sides`). Isso foi conferido com a Fase 2 da bancada (`a9498f5`).
+- **Execuções:** S6E com 6, 8, 10 e 12 xApps, que são os degraus em que a Beamformer atua, nas sementes novas 9921 a 9923, com o prefixo `coleta_n12x`. São 12 execuções em duas filas. Por decisão do autor (18/12), a coleta foi antecipada para antes das variações e dos braços; ela roda no commit `db981595` da Fase 1, e a bancada volta ao `d9484f20` em seguida, para que as variações e os braços sigam no mesmo programa do N12.
+- **Guardas:** a coleta só começa com a Fase 2 sem alterações locais e com o commit dela num ramo remoto.
+- **Estimativa, pelas taxas do nori3:** cerca de 20 sorteios fora da escolha da RDL-N1 por execução na família E. Na família B, menos.
+- **Depois da coleta:** levar os registros da `kpm-probe` para o formato de transições do treino das famílias; treinar com a correção pela probabilidade registrada; e só então abrir um pré-registro, com a regra com medidas como referência.
+
+### 10.6 Conversão dos registros do RIC para o treino das famílias (2026-12-18)
+
+As execuções com o RIC real não gravam `raw/closed_loop_log.jsonl`. O registro delas é o da `kpm-probe`. O leitor `experiments/closed_loop/extrair_transicoes_ric.py` monta, janela a janela, o mesmo formato da malha nativa. Ele grava as mesmas saídas de `extrair_transicoes.py` (`transicoes.jsonl`, `handovers.jsonl` e `manifesto.json`), que `cardl.marl.train_familias` lê sem mudança.
+
+- **KPM da janela:** as Indications que a RDL usou, casadas pelo sha256 registrado na decisão.
+- **Unidades:** as do patch 0005 do NORI v3.00. O uso de PRB é `PrbUsedDl / PrbAvailDl`, a vazão chega em kb/s e o atraso em unidades de 0,1 ms.
+- **Demanda por UE:** pelo perfil da fatia no cenário resolvido.
+- **Ações aplicadas:** só os controles com ACK. Cada ação conta uma vez por janela.
+- **Execuções:** só entram as que têm a conferência válida. O manifesto registra o commit da Fase 2 e o ε de cada execução, além dos sorteios por família.
+- **Teste:** um recorte real da execução `nori3_S2_N12_seed9904`, com as janelas até 8,0 s (`tests/dados/ric_recorte`).
+- **Prova com execuções reais:** duas do S6E com 8 xApps e uma do S2. Deram 143 transições, com 155 resoluções da família E e 68 da B, e os contextos e efeitos do treino das famílias foram montados sem erro.

@@ -1,0 +1,96 @@
+{
+  "eval_seeds": [
+    9001,
+    9002,
+    9003,
+    9004,
+    9005,
+    9006,
+    9007,
+    9008,
+    9009,
+    9010,
+    9011,
+    9012,
+    9013,
+    9014,
+    9015,
+    9016,
+    9017,
+    9018,
+    9019,
+    9020
+  ],
+  "RDL-N2": {
+    "episode_reward_mean": 28.98319055882131,
+    "episode_reward_sd": 5.206631846155917,
+    "critical_sla_violation_rate": 0.0275,
+    "active_prb_ratio_mean": 0.4635006196761122,
+    "critical_satisfaction_mean": 0.9115330301543255,
+    "embb_satisfaction_mean": 0.779468293203652,
+    "cap_changes_per_step": 0.13125
+  },
+  "B0": {
+    "episode_reward_mean": 26.883880275747725,
+    "episode_reward_sd": 5.631498482183854,
+    "critical_sla_violation_rate": 0.008125,
+    "active_prb_ratio_mean": 0.41048179388648287,
+    "critical_satisfaction_mean": 0.9005685137025331,
+    "embb_satisfaction_mean": 0.7059633788515474,
+    "cap_changes_per_step": 0.23
+  },
+  "B1": {
+    "episode_reward_mean": 27.388488066650257,
+    "episode_reward_sd": 5.660454759193124,
+    "critical_sla_violation_rate": 0.004375,
+    "active_prb_ratio_mean": 0.4062244968703961,
+    "critical_satisfaction_mean": 0.9269646559008484,
+    "embb_satisfaction_mean": 0.6969364577632426,
+    "cap_changes_per_step": 0.2175
+  },
+  "B2": {
+    "episode_reward_mean": 27.20807350659902,
+    "episode_reward_sd": 5.6354179460230815,
+    "critical_sla_violation_rate": 0.008125,
+    "active_prb_ratio_mean": 0.39700533685083017,
+    "critical_satisfaction_mean": 0.9173919950384959,
+    "embb_satisfaction_mean": 0.6978335870080841,
+    "cap_changes_per_step": 0.22375
+  },
+  "B3": {
+    "episode_reward_mean": 26.927733742752878,
+    "episode_reward_sd": 6.532489591641458,
+    "critical_sla_violation_rate": 0.161875,
+    "active_prb_ratio_mean": 0.4260145235027119,
+    "critical_satisfaction_mean": 0.8229723145097719,
+    "embb_satisfaction_mean": 0.7856127189997033,
+    "cap_changes_per_step": 0.11
+  },
+  "REGRA_KPM": {
+    "episode_reward_mean": 27.768177094239697,
+    "episode_reward_sd": 6.191840952023012,
+    "critical_sla_violation_rate": 0.00875,
+    "active_prb_ratio_mean": 0.4154309639432928,
+    "critical_satisfaction_mean": 0.9293911881448724,
+    "embb_satisfaction_mean": 0.7054154774718521,
+    "cap_changes_per_step": 0.14
+  },
+  "REGRA_MEDIDA": {
+    "episode_reward_mean": 27.77592290639821,
+    "episode_reward_sd": 6.234931669829997,
+    "critical_sla_violation_rate": 0.0075,
+    "active_prb_ratio_mean": 0.4096266566846522,
+    "critical_satisfaction_mean": 0.9307804440780134,
+    "embb_satisfaction_mean": 0.7057792194164821,
+    "cap_changes_per_step": 0.15375
+  },
+  "LIMITE": {
+    "episode_reward_mean": 28.204336490655795,
+    "episode_reward_sd": 5.4605195046620185,
+    "critical_sla_violation_rate": 0.0175,
+    "active_prb_ratio_mean": 0.45582925942639596,
+    "critical_satisfaction_mean": 0.9292228019711238,
+    "embb_satisfaction_mean": 0.7360847490975376,
+    "cap_changes_per_step": 0.1225
+  }
+}

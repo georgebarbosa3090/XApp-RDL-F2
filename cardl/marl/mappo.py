@@ -59,6 +59,9 @@ class MappoConfig:
     # Agentes que não interferem um no outro (``CELULA_V3``): cada um com a própria recompensa e o próprio custo, e o
     # ator só aprende nos passos em que havia mais de uma ação admissível.
     per_agent: bool = False
+    # IPPO (docs/05 §10): o mesmo treino com um crítico por agente que vê só a observação dele, no lugar do crítico
+    # central sobre o estado global. Exige ``per_agent``. É a única peça trocada, para medir se o crítico central ajuda.
+    ippo: bool = False
 
 
 class Actor(nn.Module):
@@ -74,9 +77,9 @@ class Actor(nn.Module):
 
 
 class Critic(nn.Module):
-    def __init__(self, hidden: int, outputs: int = 2, dims: Dims = Dims()):  # valor da recompensa e do custo
-        super().__init__()
-        self.net = nn.Sequential(nn.Linear(dims.global_, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh(),
+    def __init__(self, hidden: int, outputs: int = 2, dims: Dims = Dims(), inputs: Optional[int] = None):
+        super().__init__()                     # saídas: valor da recompensa e do custo (por agente, com ``per_agent``)
+        self.net = nn.Sequential(nn.Linear(inputs or dims.global_, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh(),
                                  nn.Linear(hidden, outputs))
 
     def forward(self, state: torch.Tensor) -> torch.Tensor:
@@ -89,12 +92,18 @@ class MAPPO:
         self.cfg = config
         self.dims = dims or Dims()
         self.actor = Actor(config.hidden, self.dims)
-        self.critic = Critic(config.hidden, 2 * self.dims.agents if config.per_agent else 2, dims=self.dims)
+        if config.ippo and not config.per_agent:
+            raise ValueError("IPPO exige per_agent: cada agente com a própria recompensa e o próprio custo")
+        self.critic = (Critic(config.hidden, 2, dims=self.dims, inputs=self.dims.obs) if config.ippo
+                       else Critic(config.hidden, 2 * self.dims.agents if config.per_agent else 2, dims=self.dims))
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=config.lr_actor)
         self.opt_critic = torch.optim.Adam(self.critic.parameters(), lr=config.lr_critic)
         self.lagrange = float(config.lagrange_init)
         # como observar e agir (``env.MOTOR_V2``, ``env_celula.CELULA_V3``); None: checkpoints antigos
         self.interface: Optional[str] = None
+        # Temperatura da confiança (docs/05 §10): divide os logits só em ``probabilities``, que o motor compara com a
+        # confiança mínima. Não muda a ação escolhida (o argmax) nem o treino. 1,0: sem calibração.
+        self.temperature: float = 1.0
 
     # ---------------------------------------------------------------- inferência
     @torch.no_grad()
@@ -107,17 +116,21 @@ class MAPPO:
 
     @torch.no_grad()
     def probabilities(self, obs: np.ndarray, mask: np.ndarray) -> np.ndarray:
-        d = self.actor.dist(torch.as_tensor(obs[None], dtype=torch.float32), torch.as_tensor(mask[None], dtype=torch.float32))
-        return d.probs[0].numpy()
+        o, m = torch.as_tensor(obs[None], dtype=torch.float32), torch.as_tensor(mask[None], dtype=torch.float32)
+        if self.temperature == 1.0:
+            return self.actor.dist(o, m).probs[0].numpy()
+        logits = torch.where(m > 0.5, self.actor.net(o) / self.temperature, torch.full_like(m, -1e9))
+        return torch.softmax(logits, dim=-1)[0].numpy()
 
     # ---------------------------------------------------------------- treino
     def update(self, batch: Dict[str, np.ndarray]) -> Dict[str, float]:
         cfg = self.cfg
         T = batch["reward"].shape[0]
         K = self.dims.agents if cfg.per_agent else 1           # sinais separados: um por agente, ou um do time
+        crit_in, crit_next = (("obs", "next_obs") if cfg.ippo else ("state", "next_state"))
         with torch.no_grad():
-            values = self.critic(torch.as_tensor(batch["state"], dtype=torch.float32)).numpy().reshape(T, K, 2)
-            next_values = self.critic(torch.as_tensor(batch["next_state"], dtype=torch.float32)).numpy().reshape(T, K, 2)
+            values = self.critic(torch.as_tensor(batch[crit_in], dtype=torch.float32)).numpy().reshape(T, K, 2)
+            next_values = self.critic(torch.as_tensor(batch[crit_next], dtype=torch.float32)).numpy().reshape(T, K, 2)
         adv = np.zeros((T, K, 2), dtype=np.float32)
         last = np.zeros((K, 2), dtype=np.float32)
         signals = np.stack([batch["reward"].reshape(T, K), batch["cost"].reshape(T, K)], axis=2)
@@ -137,7 +150,7 @@ class MAPPO:
         masks = torch.as_tensor(batch["mask"], dtype=torch.float32)
         actions = torch.as_tensor(batch["action"], dtype=torch.int64)
         old_logp = torch.as_tensor(batch["logp"], dtype=torch.float32)
-        state = torch.as_tensor(batch["state"], dtype=torch.float32)
+        state = torch.as_tensor(batch[crit_in], dtype=torch.float32)   # T × N × OBS no IPPO
         ret = torch.as_tensor(returns.reshape(T, 2 * K), dtype=torch.float32)
         weight = torch.as_tensor(decides, dtype=torch.float32)
         adv_t = torch.as_tensor(lag_adv, dtype=torch.float32)
@@ -163,7 +176,7 @@ class MAPPO:
                 nn.utils.clip_grad_norm_(self.actor.parameters(), 0.5)
                 self.opt_actor.step()
 
-                loss_critic = ((self.critic(state[mb]) - ret[mb]) ** 2).mean()
+                loss_critic = ((self.critic(state[mb]).reshape(len(mb), -1) - ret[mb]) ** 2).mean()
                 self.opt_critic.zero_grad()
                 loss_critic.backward()
                 nn.utils.clip_grad_norm_(self.critic.parameters(), 0.5)
