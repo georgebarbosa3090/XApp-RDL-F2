@@ -372,7 +372,7 @@ python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_*
 
 ## 10. Ambiente com feixes e com as vazões já medidas (2026-12-17)
 
-**Em resumo.** O ambiente da §8 não tem feixes, e o modelo nunca viu o histórico de medidas que a regra em uso (§9) aproveita. O ambiente novo, `celula-v4` (`cardl/marl/env_feixes.py`, opção `--feixes`), tem os dois, calibrados no S8 do NORI. Nenhum modelo foi treinado para uso: houve só um ensaio, fora do critério, que mostrou que o treino funciona. O critério do treino de verdade está fixado abaixo.
+**Em resumo.** O ambiente da §8 não tem feixes, e o modelo nunca viu o histórico de medidas que a regra em uso (§9) aproveita. O ambiente novo, `celula-v4` (`cardl/marl/env_feixes.py`, opção `--feixes`), tem os dois, calibrados no S8 do NORI. O critério foi fixado antes do treino. No treino de verdade, o modelo teve mais recompensa que a regra em uso, mas violou mais o SLA crítico (5,01 % só com feixes) e **foi reprovado**: a regra com medidas continua em uso.
 
 **O que o NORI mostra.** No 5G-LENA, o agendador divide os símbolos de cada slot entre os feixes ativos pela carga em fila (`LOAD_BASED`), e o teto da fatia vale dentro de cada feixe. Com as fatias em direções diferentes, a cota de uma fatia rende menos do que a eficiência média da célula promete. O ajuste por disposição dos UEs foi `vazão = mín(oferta, R × mín(f × cota, g))`, com R = 365 Mb/s (um UE com a célula inteira):
 
@@ -425,6 +425,24 @@ python -m cardl.marl.train --feixes --seeds 201 202 203 --out experiments/traini
 python -m cardl.marl.select --training-dir experiments/training_feixes --seeds 201 202 203 --out experiments/training_feixes/selection.json
 python experiments/closed_loop/comparar_feixes.py --selecao experiments/training_feixes/selection.json --out experiments/training_feixes/comparacao.json
 ```
+
+**Resultado (2026-12-17): reprovado.** O treino seguiu o critério sem mudança (F2 `8f78547`, árvore limpa; cerca de 5 min por semente). As três sementes ficaram elegíveis na validação, e a regra da §3 escolheu a 201 (`010fc061…`), a de maior recompensa. No teste, o modelo teve mais recompensa que a regra em uso nos dois ambientes, com o IC 95 % todo acima de zero, mas violou mais o SLA crítico: 4,1 % no ambiente do treino e 5,01 % só com feixes, contra 2,4 % e 4,0 % da regra. Dois itens falharam: o limite de 5 % e a violação não maior que a da regra só com feixes. **O modelo não vai ao RIC real, e a regra com medidas continua em uso.**
+
+| Política | Recompensa (ambiente do treino) | Violação evitável | Recompensa (só feixes) | Violação evitável (só feixes) | Trocas de teto por janela |
+| :-- | --: | --: | --: | --: | --: |
+| Limite superior de uma janela | 26,54 | 1,0 % | 24,31 | 1,3 % | 0,106 |
+| **Modelo, semente 201** | **26,11** | **4,1 %** | **23,90** | **5,0 %** | 0,086 |
+| Regra com medidas (em uso) | 25,85 | 2,4 % | 23,56 | 4,0 % | 0,132 |
+| Regra sem medidas | 25,67 | 3,7 % | 23,24 | 5,9 % | 0,118 |
+| RDL-N1 (B3) | 25,21 | 12,6 % | 23,01 | 13,5 % | 0,107 |
+
+Descrição: 1.000 episódios nunca vistos (9301 a 10300), os mesmos para todas as políticas; a última coluna é do ambiente do treino. Diferença do modelo para a regra em uso: +0,25 no ambiente do treino (IC 95 %: 0,07 a 0,44) e +0,33 só com feixes (IC 0,13 a 0,55). Fonte: `experiments/training_feixes/comparacao.json` e `selection.json`.
+
+Leitura:
+
+1. **O modelo troca SLA crítico por eMBB.** Ele atende mais a eMBB (67,3 % contra 66,4 % da regra) e troca menos de teto, mas deixa a outra fatia abaixo do melhor possível em mais janelas. A recompensa pesa a satisfação média; o custo do CMDP conta janelas. O multiplicador de Lagrange terminou em zero nas três sementes, porque a violação no treino ficou abaixo de 5 %: nada empurrou o modelo para violar menos que isso.
+2. **Na validação a semente 201 já era a que mais violava** (3,7 %, contra 1,8 % da 202 e 2,0 % da 203). A regra da §3 escolhe pela recompensa entre as elegíveis e não olha a violação além do limite. Trocar de semente agora, depois de ver o teste, seria escolher pelo resultado; o critério não permite.
+3. **O que o resultado sugere para um próximo treino**, a decidir antes de rodar: um limite de custo menor no CMDP (por exemplo 2 %, perto da regra em uso), ou um critério de seleção que exija violação não maior que a da regra na validação. Qualquer um dos dois precisa de critério novo, fixado antes, e de sementes novas.
 
 **Limites.**
 
