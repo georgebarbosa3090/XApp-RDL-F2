@@ -1,0 +1,152 @@
+{
+ "modelo": {
+  "seed": 103,
+  "checkpoint": "experiments/training_celula/mappo_seed103/actor_critic.pt",
+  "sha256": "60e5f053af73a733a82660ca4514316dc8c7babbb1b044abcd6c5cc1b5c6d243"
+ },
+ "disputas": {
+  "validacao": 1573,
+  "teste": 2886
+ },
+ "temperatura": 5.9932,
+ "nll_validacao": {
+  "T=1": 1.3865,
+  "T": 0.5234
+ },
+ "ece_teste": {
+  "antes": 0.1826,
+  "depois": 0.0835
+ },
+ "confiabilidade_teste": {
+  "antes": [
+   {
+    "faixa": [
+     0.5,
+     0.6
+    ],
+    "n": 53,
+    "confianca_media": 0.55,
+    "acerto": 0.623
+   },
+   {
+    "faixa": [
+     0.6,
+     0.7
+    ],
+    "n": 80,
+    "confianca_media": 0.653,
+    "acerto": 0.5
+   },
+   {
+    "faixa": [
+     0.7,
+     0.8
+    ],
+    "n": 69,
+    "confianca_media": 0.751,
+    "acerto": 0.435
+   },
+   {
+    "faixa": [
+     0.8,
+     0.9
+    ],
+    "n": 160,
+    "confianca_media": 0.859,
+    "acerto": 0.744
+   },
+   {
+    "faixa": [
+     0.9,
+     1.0
+    ],
+    "n": 2524,
+    "confianca_media": 0.993,
+    "acerto": 0.806
+   }
+  ],
+  "depois": [
+   {
+    "faixa": [
+     0.3,
+     0.4
+    ],
+    "n": 28,
+    "confianca_media": 0.386,
+    "acerto": 0.464
+   },
+   {
+    "faixa": [
+     0.4,
+     0.5
+    ],
+    "n": 77,
+    "confianca_media": 0.456,
+    "acerto": 0.753
+   },
+   {
+    "faixa": [
+     0.5,
+     0.6
+    ],
+    "n": 393,
+    "confianca_media": 0.553,
+    "acerto": 0.608
+   },
+   {
+    "faixa": [
+     0.6,
+     0.7
+    ],
+    "n": 512,
+    "confianca_media": 0.65,
+    "acerto": 0.492
+   },
+   {
+    "faixa": [
+     0.7,
+     0.8
+    ],
+    "n": 526,
+    "confianca_media": 0.748,
+    "acerto": 0.757
+   },
+   {
+    "faixa": [
+     0.8,
+     0.9
+    ],
+    "n": 863,
+    "confianca_media": 0.859,
+    "acerto": 0.955
+   },
+   {
+    "faixa": [
+     0.9,
+     1.0
+    ],
+    "n": 487,
+    "confianca_media": 0.918,
+    "acerto": 0.971
+   }
+  ]
+ },
+ "limiar_0_5_teste": {
+  "antes": {
+   "para_rdl_n1": 0.0,
+   "acerto_modelo_onde_vai_a_n1": null,
+   "acerto_n1_onde_vai_a_n1": null,
+   "acerto_modelo_onde_fica": 0.782,
+   "acerto_do_motor": 0.7821
+  },
+  "depois": {
+   "para_rdl_n1": 0.0364,
+   "acerto_modelo_onde_vai_a_n1": 0.676,
+   "acerto_n1_onde_vai_a_n1": 0.629,
+   "acerto_modelo_onde_fica": 0.786,
+   "acerto_do_motor": 0.7803
+  }
+ },
+ "uso": "CARDL_TEMPERATURE=5.9932",
+ "publication_eligible": false
+}
