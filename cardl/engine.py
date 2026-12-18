@@ -170,6 +170,8 @@ class CARDLReasoning(Reasoning):
         from cardl.marl.mappo import MAPPO
         self.policy = MAPPO.load(path)
         self.policy_sha256 = digest
+        # Temperatura calibrada da confiança (docs/05 §10, ``calibrar_confianca.py``); 1: probabilidades do modelo
+        self.policy.temperature = float(os.getenv("CARDL_TEMPERATURE", "1") or 1)
         # Aquecimento: a primeira inferência do PyTorch é bem mais lenta e estouraria o orçamento
         mask = np.ones(ACTION_DIM, dtype=np.float32)
         self.policy.probabilities(np.zeros(self.policy.dims.obs, dtype=np.float32), mask)
