@@ -463,3 +463,11 @@ Descrição: `experiments/training_celula/comparacao_n2.json`.
 2. O crítico central pode dar lugar ao IPPO, mais simples e um pouco melhor aqui. Antes de trocar, é preciso um ambiente em que as células interfiram, onde o crítico central pode voltar a ajudar.
 3. A confiança deve ser lida com `CARDL_TEMPERATURE=5.99` para que o limiar signifique alguma coisa. A reserva dos casos duvidosos deveria ser a regra com medidas, não a RDL-N1; isso ainda não foi testado.
 4. Nada disso substitui o teste no RIC real. A §8 mostrou que um ganho no ambiente pode não aparecer no NORI. Qualquer troca exige pré-registro próprio, com a regra com medidas como braço de referência.
+
+### 10.5 Coleta N12X no nori3 (decisão do autor, 2026-12-18)
+
+- **Fase 1:** o braço N12X passou a ser aceito na decisão por janela no RIC (commit `db981595`), com ε = 0,5 e a semente da execução. A probabilidade de cada ação vai ao registro de cada resolução (`propensity`, `action_probabilities` e `explore_sides`). Isso foi conferido com a Fase 2 da bancada (`a9498f5`).
+- **Execuções:** S6E com 6, 8, 10 e 12 xApps, que são os degraus em que a Beamformer atua, nas sementes novas 9921 a 9923, com o prefixo `coleta_n12x`. São 12 execuções em duas filas, depois dos braços B0, B3 e S0.
+- **Guardas:** a coleta só começa com a Fase 2 sem alterações locais e com o commit dela num ramo remoto.
+- **Estimativa, pelas taxas do nori3:** cerca de 20 sorteios fora da escolha da RDL-N1 por execução na família E. Na família B, menos.
+- **Depois da coleta:** levar os registros da `kpm-probe` para o formato de transições do treino das famílias; treinar com a correção pela probabilidade registrada; e só então abrir um pré-registro, com a regra com medidas como referência.
