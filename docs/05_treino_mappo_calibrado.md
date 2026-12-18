@@ -372,7 +372,7 @@ python experiments/closed_loop/reavaliar_regra_s8.py --runs <execuções>/s8tb_*
 
 ## 10. Ambiente com feixes e com as vazões já medidas (2026-12-17)
 
-**Em resumo.** O ambiente da §8 não tem feixes, e o modelo nunca viu o histórico de medidas que a regra em uso (§9) aproveita. O ambiente novo, `celula-v4` (`cardl/marl/env_feixes.py`, opção `--feixes`), tem os dois, calibrados no S8 do NORI. O critério foi fixado antes do treino. No treino de verdade, o modelo teve mais recompensa que a regra em uso, mas violou mais o SLA crítico (5,01 % só com feixes) e **foi reprovado**: a regra com medidas continua em uso.
+**Em resumo.** O ambiente da §8 não tem feixes, e o modelo nunca viu o histórico de medidas que a regra em uso (§9) aproveita. O ambiente novo, `celula-v4` (`cardl/marl/env_feixes.py`, opção `--feixes`), tem os dois, calibrados no S8 do NORI. O critério foi fixado antes do treino. No treino de verdade, o modelo teve mais recompensa que a regra em uso, mas violou mais o SLA crítico (5,01 % só com feixes) e **foi reprovado**: a regra com medidas continua em uso. A rodada 2, com o treino na ordem em que o motor apresenta as candidatas e limite de custo de 2 %, está preparada e não foi rodada.
 
 **O que o NORI mostra.** No 5G-LENA, o agendador divide os símbolos de cada slot entre os feixes ativos pela carga em fila (`LOAD_BASED`), e o teto da fatia vale dentro de cada feixe. Com as fatias em direções diferentes, a cota de uma fatia rende menos do que a eficiência média da célula promete. O ajuste por disposição dos UEs foi `vazão = mín(oferta, R × mín(f × cota, g))`, com R = 365 Mb/s (um UE com a célula inteira):
 
@@ -423,7 +423,7 @@ Aprovado, o modelo vai a um pré-registro próprio no RIC real (S8, S8B, S8C, S8
 python experiments/closed_loop/resposta_feixes.py <execuções>/s8tb_* <execuções>/s8rm_* ... --out experiments/closed_loop/resposta_feixes_s8.json
 python -m cardl.marl.train --feixes --seeds 201 202 203 --out experiments/training_feixes
 python -m cardl.marl.select --training-dir experiments/training_feixes --seeds 201 202 203 --out experiments/training_feixes/selection.json
-python experiments/closed_loop/comparar_feixes.py --selecao experiments/training_feixes/selection.json --out experiments/training_feixes/comparacao.json
+python experiments/closed_loop/comparar_feixes.py --rodada 1 --selecao experiments/training_feixes/selection.json --out experiments/training_feixes/comparacao.json
 ```
 
 **Resultado (2026-12-17): reprovado.** O treino seguiu o critério sem mudança (F2 `8f78547`, árvore limpa; cerca de 5 min por semente). As três sementes ficaram elegíveis na validação, e a regra da §3 escolheu a 201 (`010fc061…`), a de maior recompensa. No teste, o modelo teve mais recompensa que a regra em uso nos dois ambientes, com o IC 95 % todo acima de zero, mas violou mais o SLA crítico: 4,1 % no ambiente do treino e 5,01 % só com feixes, contra 2,4 % e 4,0 % da regra. Dois itens falharam: o limite de 5 % e a violação não maior que a da regra só com feixes. **O modelo não vai ao RIC real, e a regra com medidas continua em uso.**
@@ -443,6 +443,52 @@ Leitura:
 1. **O modelo troca SLA crítico por eMBB.** Ele atende mais a eMBB (67,3 % contra 66,4 % da regra) e troca menos de teto, mas deixa a outra fatia abaixo do melhor possível em mais janelas. A recompensa pesa a satisfação média; o custo do CMDP conta janelas. O multiplicador de Lagrange terminou em zero nas três sementes, porque a violação no treino ficou abaixo de 5 %: nada empurrou o modelo para violar menos que isso.
 2. **Na validação a semente 201 já era a que mais violava** (3,7 %, contra 1,8 % da 202 e 2,0 % da 203). A regra da §3 escolhe pela recompensa entre as elegíveis e não olha a violação além do limite. Trocar de semente agora, depois de ver o teste, seria escolher pelo resultado; o critério não permite.
 3. **O que o resultado sugere para um próximo treino**, a decidir antes de rodar: um limite de custo menor no CMDP (por exemplo 2 %, perto da regra em uso), ou um critério de seleção que exija violação não maior que a da regra na validação. Qualquer um dos dois precisa de critério novo, fixado antes, e de sementes novas.
+
+### Rodada 2: preparada, não rodada (2026-12-17)
+
+**O que a rodada 1 mostrou, além do resultado.** Duas diferenças entre o treino e o uso, medidas com o modelo da semente 201 em 100 episódios de ensaio (7401 a 7500):
+
+| Como o modelo decide | Recompensa | Violação evitável |
+| :-- | --: | --: |
+| como no motor: candidatas em ordem canônica, ação mais provável | 24,51 | 5,2 % |
+| ordem de chegada, ação mais provável | 24,77 | 4,0 % |
+| ordem de chegada, ação sorteada (como no treino) | 24,71 | 2,2 % |
+
+Descrição: mesmo checkpoint (`010fc061…`) e mesmos episódios; muda só como as candidatas chegam ao ator e como a ação é escolhida. A reserva para a RDL-N1 por confiança baixa não pesa: o modelo teve confiança abaixo de 0,5 em 1 de 2.098 disputas.
+
+1. **Ordem das candidatas.** O ambiente entregava as candidatas na ordem de chegada, sorteada; o motor as reordena (`canonical_order`: prioridade, valor, xApp). O modelo não ficou indiferente à ordem, e é avaliado numa ordem que pouco viu como padrão fixo.
+2. **Custo no treino.** O multiplicador de Lagrange vê o custo da política que sorteia a ação, perto da metade do que a política gulosa viola. Com limite de 5 %, ele chegou a zero.
+
+**O que muda na rodada 2** (só no treino; ambiente, episódios e referências iguais):
+
+- `--ordem-canonica`: o ambiente entrega as candidatas na ordem do motor (`BeamConfig.canonical_proposals`);
+- `--cost-limit 0.02`: limite de custo do CMDP de 2 % no treino, perto da regra em uso (2,4 % no teste da rodada 1);
+- seleção com `--contra-referencia REGRA_MEDIDA`: elegível só com violação de até 5 % **e** não maior que a da regra em uso nas mesmas sementes de validação; entre os elegíveis, a maior recompensa.
+
+**Ensaio, fora do critério** (semente 98, 8.000 episódios, 200 episódios de ensaio, 7401 a 7600):
+
+| Política | Recompensa (ambiente do treino) | Violação evitável | Recompensa (só feixes) | Violação evitável (só feixes) |
+| :-- | --: | --: | --: | --: |
+| Limite superior de uma janela | 25,82 | 1,7 % | 24,61 | 1,9 % |
+| Ensaio, limite de 2 % e ordem do motor | 25,34 | 0,4 % | 24,08 | 0,5 % |
+| Ensaio, limite de 2 % e ordem de chegada | 25,06 | 1,3 % | 23,79 | 1,7 % |
+| Regra com medidas (em uso) | 25,27 | 2,7 % | 23,76 | 4,8 % |
+| RDL-N1 (B3) | 24,78 | 11,8 % | 23,27 | 14,1 % |
+
+Descrição: mesmos episódios para todas as políticas. Diferença do ensaio com as duas mudanças para a regra em uso: +0,07 no ambiente do treino (IC 95 %: −0,16 a 0,32) e +0,32 só com feixes (IC −0,01 a 0,64). Fonte: `experiments/training_feixes/ensaio_rodada2.json` e `ensaio_rodada2_ordem_de_chegada.json`. O ensaio sugere que a violação cai bem abaixo da regra; o ganho de recompensa sobre ela é pequeno e pode não passar o item 2 com 1.000 episódios.
+
+**Critério da rodada 2, fixado antes do treino** (`comparar_feixes.py --rodada 2`):
+
+1. treino com as sementes 211, 212 e 213, 8.000 episódios cada, `--feixes --ordem-canonica --cost-limit 0.02`, demais parâmetros da §8 (`TREINO_V3`);
+2. seleção com 200 episódios de validação nunca usados (8401 a 8600), contra a regra em uso, como acima;
+3. teste em 1.000 episódios nunca usados (11301 a 12300), no ambiente do treino e só com feixes;
+4. aprovado para um teste no RIC real só com os itens da rodada 1 (violação de até 5 % nos dois; no ambiente do treino, recompensa acima da RDL-N1 e da regra em uso, com o IC 95 % todo acima de zero; só com feixes, limite inferior do IC acima de −0,3 e violação não maior que a da regra) **e** violação não maior que a da regra também no ambiente do treino.
+
+```bash
+python -m cardl.marl.train --feixes --ordem-canonica --cost-limit 0.02 --seeds 211 212 213 --out experiments/training_feixes_r2
+python -m cardl.marl.select --training-dir experiments/training_feixes_r2 --seeds 211 212 213 --validacao 8401 8600 --contra-referencia REGRA_MEDIDA --out experiments/training_feixes_r2/selection.json
+python experiments/closed_loop/comparar_feixes.py --rodada 2 --selecao experiments/training_feixes_r2/selection.json --out experiments/training_feixes_r2/comparacao.json
+```
 
 **Limites.**
 

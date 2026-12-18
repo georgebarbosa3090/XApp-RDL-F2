@@ -237,11 +237,15 @@ def main(argv=None) -> int:
     p.add_argument("--motor", action="store_true", help="treina nas condições do uso real (docs/05 §7)")
     p.add_argument("--celula", action="store_true", help="um teto por célula e KPM por fatia (docs/05 §8)")
     p.add_argument("--feixes", action="store_true", help="--celula com feixes e as vazões já medidas (docs/05 §10)")
+    p.add_argument("--cost-limit", type=float, help="limite de custo do CMDP no treino (padrão: o de MappoConfig, 5 %%)")
+    p.add_argument("--ordem-canonica", action="store_true", help="com --feixes: candidatas na ordem do motor (docs/05 §10, rodada 2)")
     args = p.parse_args(argv)
     for seed in args.seeds:
         if args.celula or args.feixes:
-            m = train_seed(seed, args.episodes or TREINO_V3["episodes"], Path(args.out), BeamConfig() if args.feixes else CellConfig(),
-                           MappoConfig(gamma=TREINO_V3["gamma"], per_agent=TREINO_V3["per_agent"]), TREINO_V3["episodes_per_update"])
+            m = train_seed(seed, args.episodes or TREINO_V3["episodes"], Path(args.out), BeamConfig(canonical_proposals=args.ordem_canonica) if args.feixes else CellConfig(),
+                           MappoConfig(gamma=TREINO_V3["gamma"], per_agent=TREINO_V3["per_agent"],
+                                       **({"cost_limit": args.cost_limit} if args.cost_limit is not None else {})),
+                           TREINO_V3["episodes_per_update"])
         else:
             m = train_seed(seed, args.episodes or 400, Path(args.out), EnvConfig(motor=args.motor), MappoConfig())
         print(json.dumps({"seed": seed, "final": m["final"], "checkpoint": m["checkpoint"]}, ensure_ascii=False))

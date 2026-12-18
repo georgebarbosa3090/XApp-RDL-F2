@@ -161,3 +161,49 @@ def test_the_measured_rule_beats_the_cell_average_only_with_beams():
         evaluate(kpm_rule, seeds, one)["episode_reward_mean"], abs=0.1)
     assert (evaluate(MeasuredRule(), seeds, beams)["critical_sla_violation_rate"]
             < evaluate(kpm_rule, seeds, beams)["critical_sla_violation_rate"])
+
+
+def test_selection_against_the_rule_in_use(tmp_path):
+    """Rodada 2 (docs/05 §10): elegível só com violação não maior que a da regra em uso na mesma validação."""
+    from cardl.marl.select import select
+    for seed in (1, 2):
+        agent = MAPPO(MappoConfig(), seed=seed, dims=dims_of(CELULA_V4))
+        agent.interface = CELULA_V4
+        (tmp_path / f"mappo_seed{seed}").mkdir()
+        agent.save(str(tmp_path / f"mappo_seed{seed}" / "actor_critic.pt"), {"seed": seed})
+    seeds = [7201, 7202, 7203]
+    plain = select(tmp_path, [1, 2], seeds)
+    against = select(tmp_path, [1, 2], seeds, reference="REGRA_MEDIDA")
+    ref = against["reference"]["validation"]["critical_sla_violation_rate"]
+    assert ref == evaluate(MeasuredRule(), seeds, BeamConfig())["critical_sla_violation_rate"]
+    assert "reference" not in plain and "REGRA_MEDIDA" in against["rule"]
+    for p, c in zip(plain["candidates"], against["candidates"]):
+        v = c["validation"]["critical_sla_violation_rate"]
+        assert c["eligible"] == (p["eligible"] and v <= ref)
+
+
+def test_round_two_also_compares_the_violation_in_the_training_environment():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("comparar_feixes", Path(__file__).parents[1] / "experiments/closed_loop/comparar_feixes.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    m = lambda viol: {"critical_sla_violation_rate": viol}  # noqa: E731
+    d = {"B3": {"ic95": [0.1, 0.2]}, "REGRA_MEDIDA": {"ic95": [0.1, 0.2]}}
+    r = {"treino": {"metricas": {"MODELO": m(0.03), "REGRA_MEDIDA": m(0.02)}, "diferenca_do_modelo": d},
+         "so_feixes": {"metricas": {"MODELO": m(0.03), "REGRA_MEDIDA": m(0.04)}, "diferenca_do_modelo": d}}
+    assert all(mod.criterio(r, 1).values())
+    assert mod.criterio(r, 2)["treino_violacao_nao_maior"] is False
+    assert not set(mod.RODADAS[1]["teste"]) & set(mod.RODADAS[2]["teste"])
+
+
+def test_canonical_order_changes_only_the_order_of_the_candidates():
+    """Rodada 2: as mesmas candidatas e os mesmos episódios, na ordem em que o motor as apresenta."""
+    a, b = BeamConfig().make(5), BeamConfig(canonical_proposals=True).make(5)
+    a.reset(seed=5), b.reset(seed=5)
+    for _ in range(20):
+        for c in range(N_AGENTS):
+            assert b.proposals[c] == [a.proposals[c][i] for i in canonical_order(a.proposals[c])]
+        a.step(oracle(a)), b.step(oracle(b))
+    seeds = [7201, 7202]
+    assert evaluate(oracle, seeds, BeamConfig()) == evaluate(oracle, seeds, BeamConfig(canonical_proposals=True))

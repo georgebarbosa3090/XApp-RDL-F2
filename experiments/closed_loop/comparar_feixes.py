@@ -3,10 +3,14 @@
 """Critério de aceitação do treino com feixes e com as vazões já medidas (``CELULA_V4``, docs/05 §10), fixado antes do
 treino.
 
-Teste em 1.000 episódios nunca vistos (9301–10300), duas vezes: no ambiente do treino (metade das células com as fatias
-em feixes diferentes) e só com células em feixes diferentes. Modelo, B0–B3, as duas regras fixas e o limite superior
-jogam os mesmos episódios. Diferenças pareadas por episódio, com IC 95 % por reamostragem. ``--ensaio`` usa 7201–7400,
-as sementes do primeiro ensaio, e não conta para o critério.
+Teste em 1.000 episódios nunca vistos, duas vezes: no ambiente do treino (metade das células com as fatias em feixes
+diferentes) e só com células em feixes diferentes. Modelo, B0–B3, as duas regras fixas e o limite superior jogam os
+mesmos episódios. Diferenças pareadas por episódio, com IC 95 % por reamostragem. ``--ensaio`` usa as sementes de
+ensaio da rodada e não conta para o critério.
+
+Rodadas (``--rodada``), cada uma com sementes que a anterior não usou:
+- 1 (2026-12-17, reprovada): teste 9301–10300, ensaio 7201–7400; itens 1 a 3 abaixo;
+- 2: teste 11301–12300, ensaio 7401–7600; itens 1 a 4.
 
 Aprovado para um teste no RIC real só se:
 1. violação evitável <= 5 % nos dois testes;
@@ -14,9 +18,10 @@ Aprovado para um teste no RIC real só se:
    diferença todo acima de zero;
 3. só com feixes, não pior que a regra em uso: limite inferior do IC 95 % da diferença acima de −0,3 por episódio, e
    violação evitável não maior que a dela. A margem é cerca de 1,3 % da recompensa da regra só com feixes e 1,5 vez a
-   meia largura esperada do IC com 1.000 episódios (desvio-padrão da diferença pareada perto de 3 no ensaio).
+   meia largura esperada do IC com 1.000 episódios (desvio-padrão da diferença pareada perto de 3 no ensaio);
+4. (rodada 2) também no ambiente do treino, violação evitável não maior que a da regra em uso.
 
-  python experiments/closed_loop/comparar_feixes.py --selecao <selection.json> [--ensaio] [--out saida.json]
+  python experiments/closed_loop/comparar_feixes.py --rodada 2 --selecao <selection.json> [--ensaio] [--out saida.json]
 """
 import argparse
 import hashlib
@@ -33,7 +38,8 @@ from cardl.marl.env_feixes import CELULA_V4, BeamConfig  # noqa: E402
 from cardl.marl.mappo import MAPPO, MappoConfig  # noqa: E402
 from cardl.marl.train import evaluate, greedy_policy, references  # noqa: E402
 
-TESTE, ENSAIO = list(range(9301, 10301)), list(range(7201, 7401))
+RODADAS = {1: {"teste": list(range(9301, 10301)), "ensaio": list(range(7201, 7401)), "violacao_no_treino": False},
+           2: {"teste": list(range(11301, 12301)), "ensaio": list(range(7401, 7601)), "violacao_no_treino": True}}
 MARGEM = 0.3                                               # não inferioridade só com feixes, por episódio
 AMBIENTES = {"treino": BeamConfig(), "so_feixes": BeamConfig(beams_probability=1.0)}
 
@@ -63,10 +69,12 @@ def teste(modelo, sementes, cfg):
     return {"metricas": metricas, "diferenca_do_modelo": ganho}
 
 
-def criterio(r):
+def criterio(r, rodada=1):
     limite = MappoConfig().cost_limit
     t, f = r["treino"], r["so_feixes"]
-    return {
+    extra = {"treino_violacao_nao_maior": (t["metricas"]["MODELO"]["critical_sla_violation_rate"]
+                                           <= t["metricas"]["REGRA_MEDIDA"]["critical_sla_violation_rate"])}
+    return {**(extra if RODADAS[rodada]["violacao_no_treino"] else {}),
         "violacao_ate_5pct": all(x["metricas"]["MODELO"]["critical_sla_violation_rate"] <= limite for x in (t, f)),
         "acima_da_rdl_n1": t["diferenca_do_modelo"]["B3"]["ic95"][0] > 0,
         "acima_da_regra_em_uso": t["diferenca_do_modelo"]["REGRA_MEDIDA"]["ic95"][0] > 0,
@@ -78,6 +86,7 @@ def criterio(r):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--rodada", type=int, choices=sorted(RODADAS), required=True)
     ap.add_argument("--selecao", help="selection.json do cardl.marl.select")
     ap.add_argument("--checkpoint", help="no ensaio, um checkpoint qualquer no lugar da seleção")
     ap.add_argument("--ensaio", action="store_true", help="sementes de ensaio; o resultado não conta para o critério")
@@ -97,11 +106,11 @@ def main() -> None:
     modelo = MAPPO.load(str(ckpt))
     if modelo.interface != CELULA_V4:
         raise SystemExit(f"{ckpt}: interface {modelo.interface!r}, esperado {CELULA_V4!r}")
-    sementes = ENSAIO if a.ensaio else TESTE
+    sementes = RODADAS[a.rodada]["ensaio" if a.ensaio else "teste"]
     r = {nome: teste(modelo, sementes, cfg) for nome, cfg in AMBIENTES.items()}
-    out = {"schema": "xapp-rdl-f2/comparacao-feixes/v1", "ensaio": a.ensaio, "sementes": [sementes[0], sementes[-1]],
+    out = {"schema": "xapp-rdl-f2/comparacao-feixes/v1", "rodada": a.rodada, "ensaio": a.ensaio, "sementes": [sementes[0], sementes[-1]],
            "checkpoint": ckpt.relative_to(F2).as_posix() if ckpt.is_relative_to(F2) else ckpt.name,
-           "checkpoint_sha256": hashlib.sha256(ckpt.read_bytes()).hexdigest(), "margem_feixes": MARGEM, **r, "criterio": criterio(r)}
+           "checkpoint_sha256": hashlib.sha256(ckpt.read_bytes()).hexdigest(), "margem_feixes": MARGEM, **r, "criterio": criterio(r, a.rodada)}
     out["aprovado"] = not a.ensaio and all(out["criterio"].values())
     texto = json.dumps(out, indent=1, ensure_ascii=False)
     if a.out:

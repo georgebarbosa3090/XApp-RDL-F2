@@ -23,7 +23,7 @@ from typing import Any, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
-from cardl.marl.env import ACTION_DIM, N_AGENTS, SLOTS
+from cardl.marl.env import ACTION_DIM, N_AGENTS, SLOTS, canonical_order
 from cardl.marl.env_celula import (CELL_FEATURES, SLOT_FEATURES_V3, CapHistory, CellCapEnv, CellConfig, cap_estimate,
                                    cell_observation, slice_kpm)
 
@@ -68,6 +68,10 @@ class BeamConfig(CellConfig):
     beam_limit_pct: Tuple[float, float] = (10.0, 55.0)  # teto de cada fatia em feixes separados (13 a 50 no NORI)
     util_beam_exponent: float = 0.5                   # uso de PRB ~ vazão / (eficiência × f^0,5), ajustado no S8D e no S8E
     history_max_age_s: float = 30.0
+    # Candidatas na ordem em que o motor as apresenta (``canonical_order``), e não na de chegada. Rodada 2 (docs/05 §10):
+    # na rodada 1 o modelo treinou com a ordem de chegada e foi avaliado na do motor, e as duas dão resultados diferentes.
+    # Os episódios não mudam; a avaliação pelo motor (``motor_policy``) já reordena.
+    canonical_proposals: bool = False
     interface: str = CELULA_V4
 
     def make(self, seed: int = 0) -> "BeamCellEnv":
@@ -81,6 +85,11 @@ class BeamCellEnv(CellCapEnv):
     def reset(self, seed: Optional[int] = None):
         self.history = CapHistory(self.config.history_max_age_s)
         return super().reset(seed)
+
+    def _make_proposals(self) -> None:
+        super()._make_proposals()
+        if self.config.canonical_proposals:
+            self.proposals = [[p[i] for i in canonical_order(p)] for p in self.proposals]
 
     def _draw_cell(self, c: int) -> None:
         cfg, r, rng = self.config, self.regime[c], self.rng
