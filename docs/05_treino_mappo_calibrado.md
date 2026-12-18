@@ -467,7 +467,7 @@ Descrição: `experiments/training_celula/comparacao_n2.json`.
 ### 10.5 Coleta N12X no nori3 (decisão do autor, 2026-12-18)
 
 - **Fase 1:** o braço N12X passou a ser aceito na decisão por janela no RIC (commit `db981595`), com ε = 0,5 e a semente da execução. A probabilidade de cada ação vai ao registro de cada resolução (`propensity`, `action_probabilities` e `explore_sides`). Isso foi conferido com a Fase 2 da bancada (`a9498f5`).
-- **Execuções:** S6E com 6, 8, 10 e 12 xApps, que são os degraus em que a Beamformer atua, nas sementes novas 9921 a 9923, com o prefixo `coleta_n12x`. São 12 execuções em duas filas, depois dos braços B0, B3 e S0.
+- **Execuções:** S6E com 6, 8, 10 e 12 xApps, que são os degraus em que a Beamformer atua, nas sementes novas 9921 a 9923, com o prefixo `coleta_n12x`. São 12 execuções em duas filas. Por decisão do autor (18/12), a coleta foi antecipada para antes das variações e dos braços; ela roda no commit `db981595` da Fase 1, e a bancada volta ao `d9484f20` em seguida, para que as variações e os braços sigam no mesmo programa do N12.
 - **Guardas:** a coleta só começa com a Fase 2 sem alterações locais e com o commit dela num ramo remoto.
 - **Estimativa, pelas taxas do nori3:** cerca de 20 sorteios fora da escolha da RDL-N1 por execução na família E. Na família B, menos.
 - **Depois da coleta:** levar os registros da `kpm-probe` para o formato de transições do treino das famílias; treinar com a correção pela probabilidade registrada; e só então abrir um pré-registro, com a regra com medidas como referência.
