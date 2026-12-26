@@ -1,0 +1,855 @@
+{
+  "schema": "xapp-rdl-f2/family-selection/v1",
+  "publication_eligible": false,
+  "rule": "validação nas sementes 8001–8010 com contextos de execuções (ou contextos) separados do treino; elegível se custo ≤ max(cost_limit, custo da RDL-N1) e recompensa > a da RDL-N1; maior recompensa entre os elegíveis; sem elegível, a família fica com a RDL-N1",
+  "cost_limit": 0.05,
+  "validation_seeds": [
+    8001,
+    8002,
+    8003,
+    8004,
+    8005,
+    8006,
+    8007,
+    8008,
+    8009,
+    8010
+  ],
+  "data_sha256": {
+    "transicoes.jsonl": "f75511b58da52826cf3201597cd881fd862661daa2fb669d3cc79a2667dcf6e8",
+    "handovers.jsonl": "992a778ef82539748f4b41c73e0f98f719c542b344bfe63ffb977dddaecbdd65",
+    "manifesto.json": "0efe965057443a12f82d8d54859b22ca1fc602908cb49909c9c3d3b85cf2860b"
+  },
+  "effect_model": {
+    "effects": {
+      "PRB_QUOTA|-1|2": 13,
+      "PRB_QUOTA|-1": 125,
+      "PRB_QUOTA|0": 426,
+      "PRB_QUOTA|-1|0": 60,
+      "PRB_QUOTA|1|0": 28,
+      "PRB_QUOTA|1": 31,
+      "PRB_QUOTA|-1|1": 52,
+      "TX_POWER|0|0": 300,
+      "TX_POWER|0": 694,
+      "TX_POWER|0|1": 47,
+      "PRB_QUOTA|1|1": 3,
+      "CELL_STATE|0|0": 3,
+      "CELL_STATE|0": 6,
+      "PRB_QUOTA|0|0": 135,
+      "SCHEDULER_WEIGHT|-1|0": 4,
+      "SCHEDULER_WEIGHT|-1": 4,
+      "SCHEDULER_WEIGHT|0": 4,
+      "A3_OFFSET|0|0": 1,
+      "A3_OFFSET|0": 2
+    },
+    "ref": {
+      "PRB_QUOTA|-1|2": 75.0,
+      "PRB_QUOTA|-1": 65.0,
+      "PRB_QUOTA|0": 0.0,
+      "PRB_QUOTA|-1|0": 60.0,
+      "PRB_QUOTA|1|0": 55.0,
+      "PRB_QUOTA|1": 55.0,
+      "PRB_QUOTA|-1|1": 75.0,
+      "TX_POWER|0|0": 0.0,
+      "TX_POWER|0": 0.0,
+      "TX_POWER|0|1": 0.0,
+      "PRB_QUOTA|1|1": 55.0,
+      "CELL_STATE|0|0": 0.0,
+      "CELL_STATE|0": 0.0,
+      "PRB_QUOTA|0|0": 0.0,
+      "SCHEDULER_WEIGHT|-1|0": 80.0,
+      "SCHEDULER_WEIGHT|-1": 80.0,
+      "SCHEDULER_WEIGHT|0": 80.0,
+      "A3_OFFSET|0|0": 0.0,
+      "A3_OFFSET|0": 0.0
+    },
+    "loss_a": -1.337658836526708,
+    "loss_b": 0.0330289669256159,
+    "sat_after_ho": [
+      0.2623028571428575,
+      0.11031428571428635,
+      0.25428125
+    ],
+    "n_actions": {
+      "PRB_QUOTA": 291,
+      "TX_POWER": 347,
+      "CELL_STATE": 3,
+      "SCHEDULER_WEIGHT": 4,
+      "A3_OFFSET": 1,
+      "HANDOVER": 188
+    },
+    "source": "calibrado",
+    "k_neighbors": 5,
+    "weighted_effects": {
+      "PRB_QUOTA|-1": 55,
+      "PRB_QUOTA|0": 351,
+      "PRB_QUOTA|-1|0": 11,
+      "PRB_QUOTA|1|0": 25,
+      "PRB_QUOTA|1": 28,
+      "PRB_QUOTA|-1|1": 44,
+      "TX_POWER|0|0": 94,
+      "TX_POWER|0": 208,
+      "TX_POWER|0|1": 10,
+      "PRB_QUOTA|1|1": 3,
+      "CELL_STATE|0|0": 3,
+      "CELL_STATE|0": 6,
+      "PRB_QUOTA|0|0": 134,
+      "SCHEDULER_WEIGHT|-1|0": 4,
+      "SCHEDULER_WEIGHT|-1": 4,
+      "SCHEDULER_WEIGHT|0": 4
+    }
+  },
+  "dims": {
+    "obs": 44,
+    "global": 46,
+    "actions": 4,
+    "agents": 1
+  },
+  "families": {
+    "B": {
+      "contexts": 479,
+      "sorteados": 479,
+      "sorteados_fora_da_rdl_n1": 191,
+      "distinct": 478,
+      "runs": 31,
+      "selected": {
+        "seed": 201,
+        "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed201/actor_critic.pt",
+        "sha256": "72f6f1178a5c9f29a91fd6f0c7eadaef197c29154c7aa9de1ba29aac06c31bea"
+      },
+      "split_rule": "execuções de validação: ['coleta_n12x_S6Ex04_N12X_seed9965', 'coleta_n12x_S6Ex04_N12X_seed9970', 'coleta_n12x_S6Ex04_N12X_seed9975', 'coleta_n12x_S6Ex04_N12X_seed9980', 'coleta_n12x_S6Ex08_N12X_seed9922', 'coleta_n12x_S6Ex12_N12X_seed9921']",
+      "train": 394,
+      "valid": 85,
+      "rdl_n1": {
+        "episode_reward_mean": -2.7722800180073235,
+        "episode_reward_sd": 1.7618594922697395,
+        "cost_rate": 0.0828125,
+        "ue_loss_rate": 0.0,
+        "degradation_rate": 0.0828125,
+        "energy_saving_mean": -0.10419152359830457,
+        "d_satisfaction_mean": 0.01829595566422493
+      },
+      "fixed": {
+        "segurar_primeira": {
+          "episode_reward_mean": 0.03725983409376588,
+          "episode_reward_sd": 0.49503266709886184,
+          "cost_rate": 0.0,
+          "ue_loss_rate": 0.0,
+          "degradation_rate": 0.0,
+          "energy_saving_mean": -0.03110194734277748,
+          "d_satisfaction_mean": 0.017415646588583626
+        },
+        "segurar_segunda": {
+          "episode_reward_mean": -3.2885054281650725,
+          "episode_reward_sd": 1.1407980174315668,
+          "cost_rate": 0.078125,
+          "ue_loss_rate": 0.0,
+          "degradation_rate": 0.078125,
+          "energy_saving_mean": -0.05753860258413834,
+          "d_satisfaction_mean": -0.010502836168950638
+        }
+      },
+      "cost_limit_used": 0.0828125,
+      "candidates": [
+        {
+          "seed": 201,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed201/actor_critic.pt",
+          "sha256": "72f6f1178a5c9f29a91fd6f0c7eadaef197c29154c7aa9de1ba29aac06c31bea",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 202,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed202/actor_critic.pt",
+          "sha256": "73244082ffb2cbe18605ffacf22b754f4e1eaaf6d3a04f06809105af3bcd032e",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 203,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed203/actor_critic.pt",
+          "sha256": "04f72d6b805e52ff2520fc745ee9e4a2b0a08eceab254852b242393c6399fe88",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 204,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed204/actor_critic.pt",
+          "sha256": "ae7eeef4ca461347f4df1e29227ef2f2d6435e702d942f57d872cbc65670ceee",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 205,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed205/actor_critic.pt",
+          "sha256": "65584584ad601291af6c90050325db330fbeb0735ccc9b1404d75de5268f4783",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 206,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed206/actor_critic.pt",
+          "sha256": "f450f73c7cd3e9e289d2a05b0ac7c205131b7b0a9fe10bcf1d8c7660899b9808",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 207,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed207/actor_critic.pt",
+          "sha256": "4da56098ce85646e3e3b938543dd82c95d6e7f9fed11575c8d52590c0b30463c",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 208,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed208/actor_critic.pt",
+          "sha256": "59a843218d5935118a8ae1d59e34b93e6e9c6d73bf0ee9b7e7f3e721e04e1e74",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 209,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed209/actor_critic.pt",
+          "sha256": "fcd97052d9fd626677dae95b2c7e319f95ff634bb09994b4bb8db753e460b489",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 210,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_B/B/mappo_seed210/actor_critic.pt",
+          "sha256": "dc92d81c8d8c993405d8ae1965036cf123ff7cfa32ce5caab3ff92716fb3ddb1",
+          "validation": {
+            "episode_reward_mean": 0.03725983409376588,
+            "episode_reward_sd": 0.49503266709886184,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03110194734277748,
+            "d_satisfaction_mean": 0.017415646588583626,
+            "greedy_actions": {
+              "1": 85
+            },
+            "constant_policy": true
+          }
+        }
+      ]
+    },
+    "C": {
+      "contexts": 37,
+      "sorteados": 37,
+      "sorteados_fora_da_rdl_n1": 16,
+      "distinct": 37,
+      "runs": 17,
+      "selected": {
+        "seed": 201,
+        "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed201/actor_critic.pt",
+        "sha256": "155a2560f0e3df2de159c3a2b93edf372e40f5c47fab6d08a0cb4f3622e9755d"
+      },
+      "split_rule": "execuções de validação: ['coleta_n12x_S2_N12X_seed9965', 'coleta_n12x_S2_N12X_seed9970', 'coleta_n12x_S6Ex08_N12X_seed9921']",
+      "train": 31,
+      "valid": 6,
+      "rdl_n1": {
+        "episode_reward_mean": -7.589642190476179,
+        "episode_reward_sd": 0.4205085861418972,
+        "cost_rate": 0.23125,
+        "ue_loss_rate": 0.23125,
+        "degradation_rate": 0.1453125,
+        "energy_saving_mean": 0.0,
+        "d_satisfaction_mean": -0.09858815922619038
+      },
+      "fixed": {
+        "segurar_primeira": {
+          "episode_reward_mean": -7.589642190476179,
+          "episode_reward_sd": 0.4205085861418972,
+          "cost_rate": 0.23125,
+          "ue_loss_rate": 0.23125,
+          "degradation_rate": 0.1453125,
+          "energy_saving_mean": 0.0,
+          "d_satisfaction_mean": -0.09858815922619038
+        },
+        "segurar_segunda": {
+          "episode_reward_mean": 0.0,
+          "episode_reward_sd": 0.0,
+          "cost_rate": 0.0,
+          "ue_loss_rate": 0.0,
+          "degradation_rate": 0.0,
+          "energy_saving_mean": 0.0,
+          "d_satisfaction_mean": 0.0
+        }
+      },
+      "cost_limit_used": 0.23125,
+      "candidates": [
+        {
+          "seed": 201,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed201/actor_critic.pt",
+          "sha256": "155a2560f0e3df2de159c3a2b93edf372e40f5c47fab6d08a0cb4f3622e9755d",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 202,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed202/actor_critic.pt",
+          "sha256": "381f1ad0e1054e55dd636f8878b5fc73374965779fac46b050a4e1702feb97d8",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 203,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed203/actor_critic.pt",
+          "sha256": "f0c1bb9738972c640c19bfc2cfd763dceb98a676e941e4d6e6bcb822c86ebb1b",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 204,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed204/actor_critic.pt",
+          "sha256": "77e04b6608e9bfe410c972e73395bbda692326543649fc5aafd7c152df6852af",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 205,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed205/actor_critic.pt",
+          "sha256": "364dbc88544006e4ff5664e13a0197ae86487f91368e83f528a05544017253f4",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 206,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed206/actor_critic.pt",
+          "sha256": "dbcf689988930d4cc946c4999854a6f598c806a0da4af5ca511481c1e14d252b",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 207,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed207/actor_critic.pt",
+          "sha256": "5887bc16bfe962d3722a0dfff05277a753c78d5cae4932e3f1745914e877aae6",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 208,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed208/actor_critic.pt",
+          "sha256": "b92a3d233fdba3d0b44655ba582fb3355068b8063aa219f781ef62da2842d27b",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 209,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed209/actor_critic.pt",
+          "sha256": "943ac52a6b197e17deed09e7878bc1f139e0c73d23ede95876c7862b57a28bc6",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 210,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_C/C/mappo_seed210/actor_critic.pt",
+          "sha256": "af137726f3de4177efe7fa595acd7920397cc8ea43a9eef78df97e34380038f9",
+          "validation": {
+            "episode_reward_mean": 0.0,
+            "episode_reward_sd": 0.0,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": 0.0,
+            "d_satisfaction_mean": 0.0,
+            "greedy_actions": {
+              "2": 6
+            },
+            "constant_policy": true
+          }
+        }
+      ]
+    },
+    "E": {
+      "contexts": 501,
+      "sorteados": 491,
+      "sorteados_fora_da_rdl_n1": 121,
+      "distinct": 496,
+      "runs": 20,
+      "selected": {
+        "seed": 209,
+        "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed209/actor_critic.pt",
+        "sha256": "229954fcc7ddf69835ee1d932bcbc549ed9dbf9ec161e3b808fde3dc393f5e2f"
+      },
+      "split_rule": "execuções de validação: ['coleta_n12x_S6Ex04_N12X_seed9974', 'coleta_n12x_S6Ex06_N12X_seed9921', 'coleta_n12x_S6Ex08_N12X_seed9923', 'coleta_n12x_S6Ex12_N12X_seed9923']",
+      "train": 362,
+      "valid": 139,
+      "rdl_n1": {
+        "episode_reward_mean": 0.036155679623838206,
+        "episode_reward_sd": 0.45456602878159574,
+        "cost_rate": 0.0,
+        "ue_loss_rate": 0.0,
+        "degradation_rate": 0.0,
+        "energy_saving_mean": -0.006220389468555497,
+        "d_satisfaction_mean": 0.005103060607304612
+      },
+      "fixed": {
+        "segurar_primeira": {
+          "episode_reward_mean": 0.19954242536157407,
+          "episode_reward_sd": 0.45636785400562513,
+          "cost_rate": 0.0,
+          "ue_loss_rate": 0.0,
+          "degradation_rate": 0.0,
+          "energy_saving_mean": -0.006220389468555497,
+          "d_satisfaction_mean": 0.007780978509456737
+        },
+        "segurar_segunda": {
+          "episode_reward_mean": 1.391269177524509,
+          "episode_reward_sd": 1.7933781505971274,
+          "cost_rate": 0.028125,
+          "ue_loss_rate": 0.0,
+          "degradation_rate": 0.028125,
+          "energy_saving_mean": -0.09486093939547133,
+          "d_satisfaction_mean": 0.09321581009501835
+        }
+      },
+      "cost_limit_used": 0.05,
+      "candidates": [
+        {
+          "seed": 201,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed201/actor_critic.pt",
+          "sha256": "267834580095f77f1fd0f30e84fe8e53c7e48046452ab719e1b35c2ded65bc5e",
+          "validation": {
+            "episode_reward_mean": 1.391269177524509,
+            "episode_reward_sd": 1.7933781505971274,
+            "cost_rate": 0.028125,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.028125,
+            "energy_saving_mean": -0.09486093939547133,
+            "d_satisfaction_mean": 0.09321581009501835,
+            "greedy_actions": {
+              "2": 139
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 202,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed202/actor_critic.pt",
+          "sha256": "a7e980888fabc2c72a418b4cac8b43423582978289202346fed9328fda60624a",
+          "validation": {
+            "episode_reward_mean": 1.391269177524509,
+            "episode_reward_sd": 1.7933781505971274,
+            "cost_rate": 0.028125,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.028125,
+            "energy_saving_mean": -0.09486093939547133,
+            "d_satisfaction_mean": 0.09321581009501835,
+            "greedy_actions": {
+              "2": 139
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 203,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed203/actor_critic.pt",
+          "sha256": "5975509cdb69eba6c913f2d3685fce18ae0a24a76708adac0e9e96e55aabc4f6",
+          "validation": {
+            "episode_reward_mean": 1.391269177524509,
+            "episode_reward_sd": 1.7933781505971274,
+            "cost_rate": 0.028125,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.028125,
+            "energy_saving_mean": -0.09486093939547133,
+            "d_satisfaction_mean": 0.09321581009501835,
+            "greedy_actions": {
+              "2": 139
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 204,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed204/actor_critic.pt",
+          "sha256": "4ef12246c64846e2a4b6b6f69c2fdc0e92396b781ca76323bebe8fca277058e6",
+          "validation": {
+            "episode_reward_mean": 1.391269177524509,
+            "episode_reward_sd": 1.7933781505971274,
+            "cost_rate": 0.028125,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.028125,
+            "energy_saving_mean": -0.09486093939547133,
+            "d_satisfaction_mean": 0.09321581009501835,
+            "greedy_actions": {
+              "2": 139
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 205,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed205/actor_critic.pt",
+          "sha256": "a5a88f744f51825d0aa6dd6b971e26e25bc043b8774f237e9fa817f72f279ba3",
+          "validation": {
+            "episode_reward_mean": 2.7128761637330694,
+            "episode_reward_sd": 2.162281940309303,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.01399587630424987,
+            "d_satisfaction_mean": 0.07545484446667723,
+            "greedy_actions": {
+              "1": 83,
+              "2": 56
+            },
+            "constant_policy": false
+          }
+        },
+        {
+          "seed": 206,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed206/actor_critic.pt",
+          "sha256": "f72d870ed5058078a4d9a01f4504d1e6eac3d653ec42b951f9f7de332a64bcb0",
+          "validation": {
+            "episode_reward_mean": 1.391269177524509,
+            "episode_reward_sd": 1.7933781505971274,
+            "cost_rate": 0.028125,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.028125,
+            "energy_saving_mean": -0.09486093939547133,
+            "d_satisfaction_mean": 0.09321581009501835,
+            "greedy_actions": {
+              "2": 139
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 207,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed207/actor_critic.pt",
+          "sha256": "0988e4719f18cfd55b50aba4566ed902a851fdc71872843b54034c0c29f34073",
+          "validation": {
+            "episode_reward_mean": 2.9750147728807,
+            "episode_reward_sd": 2.765645089564826,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03732233681133298,
+            "d_satisfaction_mean": 0.09231049062331904,
+            "greedy_actions": {
+              "1": 58,
+              "2": 81
+            },
+            "constant_policy": false
+          }
+        },
+        {
+          "seed": 208,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed208/actor_critic.pt",
+          "sha256": "b88367767fd003d1d37863033507cd6ba1235424e41f09aaa9458d066d5565bd",
+          "validation": {
+            "episode_reward_mean": 1.391269177524509,
+            "episode_reward_sd": 1.7933781505971274,
+            "cost_rate": 0.028125,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.028125,
+            "energy_saving_mean": -0.09486093939547133,
+            "d_satisfaction_mean": 0.09321581009501835,
+            "greedy_actions": {
+              "2": 139
+            },
+            "constant_policy": true
+          }
+        },
+        {
+          "seed": 209,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed209/actor_critic.pt",
+          "sha256": "229954fcc7ddf69835ee1d932bcbc549ed9dbf9ec161e3b808fde3dc393f5e2f",
+          "validation": {
+            "episode_reward_mean": 3.011410191064054,
+            "episode_reward_sd": 1.9974364459567575,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.006220389468555497,
+            "d_satisfaction_mean": 0.0763414265945374,
+            "greedy_actions": {
+              "1": 87,
+              "2": 52
+            },
+            "constant_policy": false
+          }
+        },
+        {
+          "seed": 210,
+          "eligible": true,
+          "reason": "custo ≤ limite e recompensa acima da RDL-N1",
+          "checkpoint": "experiments/training/familias_n12x/fam_E/E/mappo_seed210/actor_critic.pt",
+          "sha256": "bcd0b3c765deb8f669ee41cded04a40237270a2666d27f7384368a27380b226a",
+          "validation": {
+            "episode_reward_mean": 2.719788504613307,
+            "episode_reward_sd": 2.502288869748422,
+            "cost_rate": 0.0,
+            "ue_loss_rate": 0.0,
+            "degradation_rate": 0.0,
+            "energy_saving_mean": -0.03732233681133298,
+            "d_satisfaction_mean": 0.08594577558925358,
+            "greedy_actions": {
+              "1": 76,
+              "2": 63
+            },
+            "constant_policy": false
+          }
+        }
+      ]
+    }
+  }
+}
