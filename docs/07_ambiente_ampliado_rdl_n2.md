@@ -283,7 +283,20 @@ Descrição: decisões nos conflitos de validação. Na família B, 461 dos 479 
 
 **Treino.** 10 sementes (201 a 210) e 800 episódios por família, com o critério de escolha já fixado no `train_familias.py`. Código da Fase 2 em `ce9c799` e da Fase 1 em `4411a538`. A seleção é `experiments/training/familias_n12x/selection.json`, usada com `CARDL_FAMILIES_SELECTION`. Ela não é o padrão do motor.
 
-**D e M ficam com a RDL-N1.** O autor encerrou a coleta em 2026-12-26 e decidiu treinar só B, C e E. A família D terminou com 23 conflitos, pouco acima do mínimo de 20. A M não foi coletada nesta parte.
+**D treinada depois, a pedido do autor (2026-12-26).** O autor havia encerrado a coleta e treinado só B, C e E. No mesmo dia pediu a D, com os mesmos dados, código, sementes e critério.
+
+| Item | Família D |
+| :-- | :-- |
+| Conflitos | 23: 17 de potência contra handover e 6 de potência contra estado de célula |
+| Treino + validação | 22 + **1** |
+| Recompensa na validação | RDL-N1 −1,3; melhor regra fixa 0,0; MAPPO 0,0 (semente 201) |
+| Sementes que não viraram regra fixa | 0 de 10 |
+| O que a política faz | libera a potência e segura o handover ou o estado de célula, nos 23 conflitos |
+| Decisões que mudam ao refazer 23 execuções `N12` gravadas | 1 janela em 3 das 20 da parte 1 do pré-registro 19; nenhuma nas 3 de referência do pré-registro 23 |
+
+Com um único conflito de validação, a escolha da D não tem base estatística: serve de registro, não de evidência de que o MAPPO decide melhor. A seleção com a D está em `experiments/training/familias_n12x/selection_com_d.json`, separada. A `selection.json`, com B, C e E, não mudou, porque a campanha do pré-registro 23 a usa.
+
+**A M fica com a RDL-N1.** Ela não foi coletada nesta parte.
 
 **Limites**
 
