@@ -260,3 +260,34 @@ Medida com os 9 conflitos da família M das cinco execuções `leve2` do S5, 20 
 Descrição: decisões refeitas com as propostas e o KPM gravados, fora da simulação; nenhum handover segurado foi enviado. Não mede o efeito na rede.
 
 Com 1,8 conflito da família M por execução, cerca de 100 handovers segurados pedem perto de 110 execuções do S5, contra 330 antes. É uma estimativa grosseira, de só cinco execuções.
+
+## 13. Treino das famílias B, C e E com a coleta do RIC real (2026-12-26)
+
+**Resultado.** O MAPPO passou a RDL-N1 nas três famílias, no modelo de treino. Só na E ele aprendeu a escolher conforme a situação. Em B e C ele repete sempre a mesma ação, o que uma regra fixa também faz.
+
+![RDL-N1, melhor regra fixa e MAPPO em cada família](assets/familias_n12x_treino.png)
+
+Descrição: recompensa média nos conflitos de validação; maior é melhor. A escala é própria de cada família.
+
+| Família | Conflitos (treino + validação) | RDL-N1 | Melhor regra fixa | MAPPO escolhido | Sementes que não viraram regra fixa |
+| :-- | --: | --: | --: | --: | --: |
+| B | 394 + 85 | −2,8 | 0,0 | 0,0 (semente 201) | 0 de 10 |
+| C | 31 + 6 | −7,6 | 0,0 | 0,0 (semente 201) | 0 de 10 |
+| E | 362 + 139 | 0,0 | 1,4 | 3,0 (semente 209) | 4 de 10 |
+
+![O que cada política faz com o conflito](assets/familias_n12x_conflitos.png)
+
+Descrição: decisões nos conflitos de validação. Na família B, 461 dos 479 casos são cota de PRB contra potência; os outros envolvem o peso do escalonador.
+
+**Dados.** 43 execuções `N12X` válidas no RIC real, das partes 1, 2 e 3 da coleta, publicadas no ramo `feat/coleta-n12x-parte3` da Fase 1. São 879 transições, sem nenhuma execução pulada. A lista está em `experiments/training/familias_n12x/dados_manifesto.json`.
+
+**Treino.** 10 sementes (201 a 210) e 800 episódios por família, com o critério de escolha já fixado no `train_familias.py`. Código da Fase 2 em `ce9c799` e da Fase 1 em `4411a538`. A seleção é `experiments/training/familias_n12x/selection.json`, usada com `CARDL_FAMILIES_SELECTION`. Ela não é o padrão do motor.
+
+**D e M ficam com a RDL-N1.** O autor encerrou a coleta em 2026-12-26 e decidiu treinar só B, C e E. A família D terminou com 23 conflitos, pouco acima do mínimo de 20. A M não foi coletada nesta parte.
+
+**Limites**
+
+- **Não é resultado de rede.** A recompensa vem do ambiente calibrado. Só a malha fechada mostra se a rede atende melhor.
+- **A família C tem pouca base:** 6 conflitos de validação. Segurar sempre o handover evita o custo dele no modelo, e pode prender o usuário numa célula ruim.
+- **Escolha da E:** 6 das 10 sementes viraram regra fixa. O resultado vale para a semente 209, e não para o MAPPO em geral.
+- **Controle sem treino:** as mesmas redes, sem nenhuma atualização, estão em `experiments/training/nao_treinada/`, para o pré-registro 23 da Fase 1.
