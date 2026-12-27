@@ -18,7 +18,7 @@ Levantamento da literatura feito em 2026-12-27. Documento só de revisão: nada 
 ## 2. Como a busca foi feita
 
 - **Fontes:** busca aberta na web, com leitura no arXiv dos artigos citados. Não é uma revisão sistemática: não houve busca no IEEE Xplore nem no Scopus.
-- **Temas:** aprendizado multiagente, aprendizado por reforço offline e seguro, bandidos, árvores, grafos, destilação e conflitos entre xApps.
+- **Temas:** aprendizado multiagente, reforço offline e seguro, bandidos, árvores, XGBoost, redes de grafo, CNN, destilação, aprendizado federado e conflitos entre xApps.
 - **Leitura:** a coluna "Lido" das referências diz como cada resultado foi conferido: no texto, num extrato automático do artigo ou só no resumo. Confira o original antes de citar um número marcado como extrato.
 - **Cuidado:** cada artigo usa ambiente e medida próprios. Os números não são comparáveis entre linhas nem com os nossos.
 
@@ -87,11 +87,59 @@ Descrição: conferido em `cardl/marl/env_celula.py` e `cardl/marl/env_familias.
 - **O PPO é a base mais usada nesses trabalhos.** O MAPPO é o PPO para vários agentes, e por isso continua sendo uma escolha defensável.
 - **O ACCoRD relata o mesmo fenômeno que vimos:** regra simples empata ou vence quando a carga é pequena.
 
-### 4.5 Segurança, grafos e agentes de linguagem
+### 4.5 Segurança e otimização
 
 - **MACPO e MAPPO com Lagrange** mantêm o custo perto do limite, enquanto IPPO, MAPPO e HAPPO sem restrição o violam [28]. O nosso MAPPO e o nosso IPPO já usam Lagrange, e o Safety Guard confere o comando antes do envio.
-- **Redes de grafo** servem bem para detectar conflitos: a GRAPHICA relata F1 acima de 98%, em dados sintéticos [29]. Ela detecta e não decide; não substitui o MAPPO.
+- **Redes de grafo:** ver o §4.6.
 - **QACM** [30] e **xTRUCE** [31] decidem por otimização, sem política treinada. São os melhores concorrentes não treinados. O xTRUCE levou 13,3 ms de mediana num rádio real.
+
+### 4.6 Redes neurais de grafo (GNN)
+
+Uma GNN lê a rede como grafo: células, usuários ou xApps são nós, e as relações são ligações. Ela é a rede **dentro** do algoritmo. Dá para ter MAPPO com GNN; uma coisa não exclui a outra.
+
+| Trabalho | Para que usa a GNN | Resultado | Rede |
+| :-- | :-- | :-- | :-- |
+| Zolghadr et al. [34] | reconstruir o grafo de conflitos entre xApps | 100% de acerto a partir de 450 amostras, com quatro xApps | dados sintéticos |
+| GRAPHICA [29] | prever o tipo de conflito | F1 acima de 98% | dados sintéticos |
+| Wadud et al. [35] | classificar conflitos, com 5 a 50 xApps | 99,05% no ns-3; a rede recorrente (Bi-LSTM) fez 100%; cerca de 0,12 ms por decisão, contra 0,41 ms da regra, que define o gabarito | sintéticos e ns-3 |
+| Fang et al. [36] | **MAPPO com GNN** entre veículos | supera o MAPPO sem grafo; o texto não dá o ganho em número | simulador próprio |
+| Yan et al. [37] | handover com ator e crítico central, no tempo | latência de cauda 34% menor e perda de pacotes 46% menor que os métodos do estado da arte | **rádio real, cinco células** |
+| Semiari et al. [38] | balancear carga com DQN | 53% menos violações de QoS que escolher o maior sinal | simulador |
+| Orhan et al. [39] | associar usuários a células com DQN | até 10% mais vazão que escolher o maior sinal | simulador |
+
+- **Contra CNN e rede comum, o grafo ganha quando a rede cresce.** Em controle de potência com 30 enlaces, a GNN fez 102,4% da referência, a rede comum 85,3% e a CNN 79,3%. Precisou de 2 mil amostras, contra 20 mil das outras [40]. Um segundo estudo dos mesmos autores confirma a vantagem sobre a rede comum [41].
+- **Em conflitos entre xApps, os trabalhos com GNN detectam e classificam.** A GNN não decide o que fazer em nenhum dos três; em [35], a decisão fica com o QACM.
+- **Aqui:** o grafo de conhecimento já faz a detecção, por regra. Uma GNN só se justifica quando as células interferirem entre si ou quando o número de células variar.
+
+### 4.7 Redes convolucionais (CNN)
+
+Uma CNN procura padrões em dados com ordem, como imagem, espectro ou série no tempo.
+
+| Trabalho | O que a CNN lê | Resultado | Rede |
+| :-- | :-- | :-- | :-- |
+| Lacava et al. [42] | oito medidas por célula, para escolher o handover com CQL | cerca de 50% mais vazão e eficiência que as heurísticas; treinada com **mais de 40 milhões** de registros | ns-3 com RIC real |
+| Chiejina et al. [43] | imagem do espectro, para achar interferência | 98% de acerto, contra 97,9% de uma rede comum que lê o KPM | rádio real |
+| TRACTOR [44] | janela de 17 medidas ao longo do tempo, para reconhecer a fatia | até 99% fora de linha e 92% ao vivo, entre CNN e transformador | emulador Colosseum |
+
+- **Nenhum deles usa CNN para resolver conflito entre xApps.**
+- **Em [43], a CNN empatou com a rede comum que lê o KPM.** O KPM é o dado que nós temos.
+- **Aqui não serve hoje:** cada conflito é uma lista de 44 números, sem ordem de espaço nem de tempo. Só faria sentido se a RDL-N2 passasse a ler o histórico do KPM, com muito mais dados.
+
+### 4.8 XGBoost
+
+O XGBoost soma muitas árvores pequenas, cada uma corrigindo o erro das anteriores [45]. Ele prevê um valor. Para decidir, prevê o resultado de cada ação e fica com a melhor.
+
+| Trabalho | Uso | Resultado |
+| :-- | :-- | :-- |
+| Kurtulan et al. [46] | **resolve conflitos entre três xApps:** prevê os indicadores dos 5 s seguintes para cada combinação de comandos e aplica a melhor | utilidade 2,18% maior (IC 95% de 1,74 a 2,62) que sem coordenação, em 200 sementes, com ns-3 e FlexRIC; decisão em 76 ms num servidor de 128 núcleos |
+| Sharma et al. [19] | prever indicadores a partir dos parâmetros | melhor de cinco modelos, em mil amostras simuladas |
+| Grinsztajn et al. [16] | 45 tabelas, com 3 mil amostras ou mais | árvores superam redes profundas; **os autores não testaram tabelas muito pequenas** |
+| London et al. [47] | árvores somadas que aprendem direto do registro de decisões | podem superar redes profundas e a previsão da recompensa, em dados públicos |
+
+- **O trabalho [46] é o mais próximo do nosso:** mesmo tipo de conflito, ns-3 e RIC. Ele só compara com a rede sem coordenação. Não compara com regras, com MAPPO nem com outra técnica, e isso deixa espaço para a nossa contribuição.
+- **Aqui, é um candidato real para as famílias B a E e M.** Pode prever a recompensa de cada ação no lugar da regressão linear.
+- **Riscos:** temos cerca de 470 conflitos por família, contra 300 simulações de 60 s em [46]. Com pouco dado, ele pode decorar o ruído. Também explica menos que uma árvore única.
+- **Prazo de decisão:** a RDL-N2 tem 20 ms. Os 76 ms de [46] avaliam 40 previsões; aqui seriam só duas ou três ações, mas o tempo precisa ser medido.
 
 ## 5. Comparação para o nosso caso
 
@@ -102,6 +150,11 @@ Descrição: conferido em `cardl/marl/env_celula.py` e `cardl/marl/env_familias.
 | Duplamente robusto ou CRM, com árvore | ✔ | ✔ | ✔ | – | baixo |
 | LinUCB | ✔ | – | ✔ | – | já existe para a família A |
 | CQL ou IQL | – | – | – | – | médio |
+| XGBoost por ação | com risco | ✔, como peso | em parte | – | baixo |
+| MAPPO ou IPPO com GNN | – | parcial | – | ✔ | alto |
+| CNN | – | – | – | – | alto, e sem dado adequado |
+| Destilação em árvore | ✔ | não treina | ✔ | – | baixo |
+| Aprendizado federado | – | – | – | ✔ | alto: exige vários RICs |
 | HAPPO, HASAC ou MAT | – | – | – | ✔ | alto |
 | Regra com medidas (em uso) | ✔ | não treina | ✔ | – | já existe |
 
@@ -125,12 +178,59 @@ O que já foi medido na família A, em 1.000 episódios inéditos do ambiente ca
 3. **MAPPO:** continua defensável na família A e como ponto de comparação. Nas outras famílias, chamá-lo de multiagente não descreve o que ele faz ali.
 4. **HAPPO, HASAC e MAT:** não compensam agora. Os ganhos relatados são com muitos agentes, agentes diferentes ou milhões de passos.
 5. **Regra com medidas:** toda técnica nova tem de vencê-la, e não só o MAPPO.
+6. **XGBoost:** é candidato para as famílias B a E e M, com um teste à parte. O risco é o pouco dado.
+7. **GNN:** passa a valer a pena quando houver interferência entre células ou muitas células. **CNN:** não combina com o dado que temos.
+8. **Destilação:** próxima etapa natural da Fase 2. **Aprendizado federado:** Fase 3, quando houver vários RICs (§7).
 
-## 7. Teste sugerido
+## 7. Destilação e aprendizado federado como próximas fases
 
-Nada disto foi iniciado. O critério seria registrado antes, como nos outros testes.
+| Pergunta | Destilação | Aprendizado federado |
+| :-- | :-- | :-- |
+| O que é | um modelo pequeno aprende a copiar um maior | vários locais treinam um modelo comum sem trocar os dados |
+| Pode ser a próxima etapa? | **sim, já** | **ainda não; cabe na Fase 3** |
+| O que resolve aqui | decisão que se explica e se audita, sem PyTorch no RIC | nada hoje: há um RIC só, e os dados já estão juntos |
+| O que falta | medir a árvore no RIC | vários RICs com cenários diferentes e uma política que valha a pena compartilhar |
+| Tamanho | etapa curta da Fase 2 | fase inteira |
 
-| Item | Proposta |
+### 7.1 Destilação
+
+- **A literatura apoia.** Em rádio, um aluno de 3,5 a 15 mil parâmetros perdeu no máximo 1% de vazão contra o professor de 105 mil. A mesma rede pequena, treinada sem professor, perdeu de 10% a 25% [48]. Em sistemas de rede, trocar a rede neural por árvore custou menos de 2% [18].
+- **Há um cuidado.** Em fatiamento, a destilação sozinha pode parar numa política pior; combinada com o reuso da política, foi melhor [49].
+- **Medimos aqui:** uma árvore de até duas perguntas copia o MAPPO da família E em **95% a 96%** dos 139 conflitos de validação, nas quatro sementes que não viraram regra fixa. Repetir sempre a ação mais comum acerta de 55% a 63%.
+
+| Semente do MAPPO | Árvore copia | Ação mais comum acerta |
+| :-- | --: | --: |
+| 209 (a escolhida) | 95,7% | 62,6% |
+| 207 | 95,0% | 58,3% |
+| 205 | 95,7% | 59,7% |
+| 210 | 96,4% | 54,7% |
+
+Descrição: árvore ajustada em 362 conflitos e conferida em outros 139, de execuções diferentes (`experiments/tecnicas_n2/copia_em_arvore.py`). Mede se a decisão é a mesma, e não se ela é boa.
+
+- **O ganho não é velocidade.** A nossa rede já é pequena: 7.300 parâmetros e de 0,2 a 2,1 ms por decisão. O ganho é explicar a decisão.
+- **Limite:** o aluno herda os erros do professor. Se o MAPPO não supera a regra fixa, copiá-lo também não supera.
+- **Destilar várias xApps numa só [22] não combina com a RDL.** Exige abrir as xApps e treinar de novo a cada xApp nova. A RDL existe para arbitrar xApps de fornecedores diferentes sem mexer nelas.
+
+### 7.2 Aprendizado federado
+
+- **Já foi usado para coordenar xApps.** Duas xApps do mesmo RIC, potência e blocos de rádio, aprenderam juntas: 11% mais vazão e 33% menos atraso que aprendendo separadas. Ficaram um pouco abaixo do treino centralizado [50].
+- **Entre regiões, acelera o treino.** Num estudo de economia de energia, com um RIC por área e a soma feita numa rApp, o treino convergiu até 43,75% mais rápido [51]. Há também uma proposta que combina o federado com evolução de redes para deixar as xApps mais robustas [52].
+- **Destilar de forma federada reduz a troca de dados,** porque os locais trocam exemplos resumidos em vez dos pesos [53].
+- **Por que não agora:** o treino centralizado é o teto em [50], e nós já podemos fazê-lo. Dividir os nossos poucos conflitos entre locais só enfraqueceria o treino. As duas filas de simulação repetem os mesmos cenários e não contam como dois RICs.
+- **O que o tornaria válido:** pelo menos dois ou três RICs com topologia e carga diferentes, um motivo para não juntar os dados, como operadoras distintas, e comparação com treino local e centralizado.
+
+### 7.3 Ordem sugerida
+
+1. **Terminar o teste do §8.** Ele diz se há política melhor que a regra fixa.
+2. **Destilar a política que vencer** numa árvore e conferir no RIC, com pré-registro.
+3. **Montar vários RICs** com cenários diferentes.
+4. **Só então testar o federado,** contra o treino local e o centralizado.
+
+## 8. Teste em andamento
+
+Iniciado em 2026-12-27, com o [critério publicado antes do treino](../experiments/tecnicas_n2/criterio.md). O XGBoost e a GNN não entram nele: exigem um critério próprio.
+
+| Item | Como é |
 | :-- | :-- |
 | Dados | os conflitos já coletados pela N12X, sem simulação nova |
 | Comparados | MAPPO atual, duplamente robusto com árvore, LinUCB, melhor ação fixa e RDL-N1 |
@@ -139,14 +239,14 @@ Nada disto foi iniciado. O critério seria registrado antes, como nos outros tes
 | Relato | várias sementes e intervalo de confiança, como recomendam [32] e [33] |
 | Malha fechada | só se alguma técnica passar da melhor ação fixa, com pré-registro próprio |
 
-## 8. Limites deste levantamento
+## 9. Limites deste levantamento
 
 - Não é revisão sistemática, e pode haver artigo recente que a busca não trouxe.
 - Vários resultados são dos próprios autores da técnica, sem repetição independente.
 - A maioria dos trabalhos de conflito entre xApps usa simulador próprio, com duas xApps e sem teste estatístico.
 - As recomendações para as famílias B a E e M são argumento, e não medição.
 
-## 9. Referências
+## 10. Referências
 
 "Lido": **texto**, o resultado citado foi conferido no corpo do artigo; **extrato**, veio de um extrato automático do corpo do artigo; **resumo**, só o resumo foi lido.
 
@@ -185,3 +285,23 @@ Nada disto foi iniciado. O critério seria registrado antes, como nos outros tes
 | 31 | L. Xia, R. Q. Hu, P. S. Kudyba, Z. An e H. Sun, "xTRUCE: A Provably Safe Arbiter for Multi-xApp Conflict Mitigation in Agentic O-RAN", arXiv, 2026. [arXiv:2608.28532](https://arxiv.org/abs/2608.28532) | extrato |
 | 32 | R. Agarwal, M. Schwarzer, P. S. Castro, A. Courville e M. G. Bellemare, "Deep Reinforcement Learning at the Edge of the Statistical Precipice", *NeurIPS*, 2021. [arXiv:2108.13264](https://arxiv.org/abs/2108.13264) | resumo |
 | 33 | R. Gorsane, O. Mahjoub, R. de Kock, R. Dubb, S. Singh e A. Pretorius, "Towards a Standardised Performance Evaluation Protocol for Cooperative MARL", *NeurIPS*, 2022. [arXiv:2209.10485](https://arxiv.org/abs/2209.10485) | resumo |
+| 34 | A. Zolghadr, J. F. Santos, L. A. DaSilva e J. Kibiłda, "Learning and Reconstructing Conflicts in O-RAN: A Graph Neural Network Approach", *IEEE WCNC*, 2025. [arXiv:2412.14119](https://arxiv.org/abs/2412.14119) | texto |
+| 35 | A. Wadud, N. Afraz e F. Golpayegani, "AI-Powered Conflict Management in Open RAN: Detection, Classification, and Mitigation", *Computer Networks*, v. 286, 112432, 2026. [arXiv:2602.19758](https://arxiv.org/abs/2602.19758) | extrato |
+| 36 | H. Fang, X. Li, C. Guo, L. Liang e S. Jin, "AoI-Driven Queue Management and Power Control in V2V Networks: A GNN-Enhanced MARL Approach", arXiv, 2026. [arXiv:2601.19372](https://arxiv.org/abs/2601.19372) | extrato |
+| 37 | P. Yan, Y. Chen, J. Lu, Q. Wang e H. Zeng, "Mobility Management for Delay-Critical Edge AI Offloading in 5G Open RAN", aceito no *IEEE INFOCOM*, 2027. [arXiv:2604.24501](https://arxiv.org/abs/2604.24501) | texto |
+| 38 | O. Semiari, H. Nikopour e S. Talwar, "Graph Reinforcement Learning for QoS-Aware Load Balancing in Open Radio Access Networks", *IEEE ICC* (workshop DDINS), 2025. [arXiv:2504.19499](https://arxiv.org/abs/2504.19499) | texto |
+| 39 | O. Orhan, V. N. Swamy, T. Tetzlaff, M. Nassar, H. Nikopour e S. Talwar, "Connection Management xAPP for O-RAN RIC: A Graph Neural Network and Reinforcement Learning Approach", *ICMLA*, 2021. [arXiv:2110.07525](https://arxiv.org/abs/2110.07525) | texto |
+| 40 | Y. Shen, Y. Shi, J. Zhang e K. B. Letaief, "A Graph Neural Network Approach for Scalable Wireless Power Control", arXiv, 2019. [arXiv:1907.08487](https://arxiv.org/abs/1907.08487) | texto |
+| 41 | Y. Shen, Y. Shi, J. Zhang e K. B. Letaief, "Graph Neural Networks for Scalable Radio Resource Management: Architecture Design and Theoretical Analysis", aceito no *IEEE Journal on Selected Areas in Communications*, 2020. [arXiv:2007.07632](https://arxiv.org/abs/2007.07632) | extrato |
+| 42 | A. Lacava, M. Polese, R. Sivaraj, R. Soundrarajan, B. S. Bhati, T. Singh, T. Zugno, F. Cuomo e T. Melodia, "Programmable and Customized Intelligence for Traffic Steering in 5G Networks Using Open RAN Architectures", arXiv, 2022. [arXiv:2209.14171](https://arxiv.org/abs/2209.14171) | texto |
+| 43 | A. Chiejina, B. Kim, K. Chowhdury e V. K. Shah, "System-level Analysis of Adversarial Attacks and Defenses on Intelligence in O-RAN based Cellular Networks", *ACM WiSec*, 2024. [arXiv:2402.06846](https://arxiv.org/abs/2402.06846) | texto |
+| 44 | J. Groen, Z. Yang, D. Muruganandham, M. Belgiovine, L. Ying e K. Chowdhury, "From Classification to Optimization: Slicing and Resource Management with TRACTOR", arXiv, 2023. [arXiv:2312.07896](https://arxiv.org/abs/2312.07896) | texto |
+| 45 | T. Chen e C. Guestrin, "XGBoost: A Scalable Tree Boosting System", *ACM KDD*, 2016. [doi:10.1145/2939672.2939785](https://doi.org/10.1145/2939672.2939785) | resumo |
+| 46 | C. Kurtulan, O. Kalinagac, E. Ozdemir, B. Gorkemli, G. Karakus, S. Aktas e M. Basaran, "ML-driven network orchestrator for 6G O-RAN: Resolving multi-xApp conflicts in near-RT RIC", *ITU Journal on Future and Evolving Technologies*, v. 7, n. 2, p. 145–159, 2026. [PDF na ITU](https://www.itu.int/dms_pub/itu-s/opb/jnl/S-JNL-VOL7.ISSUE2-2026-A11-PDF-E.pdf) | texto |
+| 47 | B. London, L. Lu, T. Sandler e T. Joachims, "Boosted Off-Policy Learning", *AISTATS*, 2023. [arXiv:2208.01148](https://arxiv.org/abs/2208.01148) | resumo |
+| 48 | S. Khosravi, B. Demirel, L. Zhou, J. Rasines e P. Soldati, "Practical Policy Distillation for Reinforcement Learning in Radio Access Networks", *IEEE PIMRC*, 2025. [arXiv:2511.06563](https://arxiv.org/abs/2511.06563) | extrato |
+| 49 | A. M. Nagib, H. Abou-Zeid e H. S. Hassanein, "Safe and Accelerated Deep Reinforcement Learning-based O-RAN Slicing: A Hybrid Transfer Learning Approach", aceito no *IEEE Journal on Selected Areas in Communications*, 2023. [arXiv:2309.07265](https://arxiv.org/abs/2309.07265) | extrato |
+| 50 | H. Zhang, H. Zhou e M. Erol-Kantarci, "Federated Deep Reinforcement Learning for Resource Allocation in O-RAN Slicing", arXiv, 2022. [arXiv:2208.01736](https://arxiv.org/abs/2208.01736) | texto |
+| 51 | X. Liang, A. Al-Tahmeesschi, S. Chetty, C. Cavdar, B. Canberk e H. Ahmadi, "Scalable machine learning-based approaches for energy saving in densely deployed Open RAN", arXiv, 2026. [arXiv:2604.00201](https://arxiv.org/abs/2604.00201) | resumo |
+| 52 | M. Kouchaki, A. S. Abdalla e V. Marojevic, "Federated Neuroevolution O-RAN: Enhancing the Robustness of Deep Reinforcement Learning xApps", aceito na *IEEE Communications Magazine*, 2025. [arXiv:2506.12812](https://arxiv.org/abs/2506.12812) | resumo |
+| 53 | H. Cha, J. Park, H. Kim, M. Bennis e S.-L. Kim, "Proxy Experience Replay: Federated Distillation for Distributed Reinforcement Learning", *IEEE Intelligent Systems*, 2020. [arXiv:2005.06105](https://arxiv.org/abs/2005.06105) | texto |
