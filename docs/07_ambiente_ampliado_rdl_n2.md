@@ -294,7 +294,7 @@ Descrição: decisões nos conflitos de validação. Na família B, 461 dos 479 
 | O que a política faz | libera a potência e segura o handover ou o estado de célula, nos 23 conflitos |
 | Decisões que mudam ao refazer 23 execuções `N12` gravadas | 1 janela em 3 das 20 da parte 1 do pré-registro 19; nenhuma nas 3 de referência do pré-registro 23 |
 
-Com um único conflito de validação, a escolha da D não tem base estatística: serve de registro, não de evidência de que o MAPPO decide melhor. A seleção com a D está em `experiments/training/familias_n12x/selection_com_d.json`, separada. A `selection.json`, com B, C e E, não mudou, porque a campanha do pré-registro 23 a usa.
+Com um único conflito de validação, a escolha da D não tem base estatística: serve de registro, não de evidência de que o MAPPO decide melhor. A seleção com a D está em `experiments/training/familias_n12x/selection_com_d.json`, separada. A `selection.json`, com B, C e E, não mudou. A campanha do pré-registro 23 recomeçou com a seleção que tem a D (emenda 1).
 
 **A M fica com a RDL-N1.** Ela não foi coletada nesta parte.
 
@@ -321,6 +321,6 @@ Descrição: médias de cinco sementes. A satisfação é "igual" nos quatro deg
 - **Na família B, a política repete uma ação** em 695 de 695 conflitos: segura a primeira. A estabilidade vem daí, e uma regra fixa faria o mesmo.
 - **Sem treino, 912 de 2.041 conflitos voltam à RDL-N1** por pouca confiança.
 - **A família A ainda depende da ordem de chegada** ([docs/05 §6](05_treino_mappo_calibrado.md)): os mesmos três pedidos deram três vencedores diferentes com limiar 1,2.
-- **Limite:** não compara com a RDL-N1 sozinha.
+- **Limites:** não compara com a RDL-N1 sozinha. As reversões variam muito entre repetições da mesma semente, e a queda com 12 xApps pede confirmação.
 
 Resultado completo, figuras e dados: `docs/preregistros/23_variacoes_mappo.md` e `reports/avaliacao/rdl_n2_pr23_resultado_20261227.json`, na Fase 1.
