@@ -296,7 +296,7 @@ Descrição: decisões nos conflitos de validação. Na família B, 461 dos 479 
 
 Com um único conflito de validação, a escolha da D não tem base estatística: serve de registro, não de evidência de que o MAPPO decide melhor. A seleção com a D está em `experiments/training/familias_n12x/selection_com_d.json`, separada. A `selection.json`, com B, C e E, não mudou. A campanha do pré-registro 23 recomeçou com a seleção que tem a D (emenda 1).
 
-**A M fica com a RDL-N1.** Ela não foi coletada nesta parte.
+**A M fica com a RDL-N1.** Ela não foi coletada nesta parte (§16).
 
 **Limites**
 
@@ -357,3 +357,45 @@ Descrição: 0,02 é a margem de satisfação do pré-registro 23. Satisfação 
 - **Se a regra fixa for tão boa quanto o MAPPO,** o ganho é da regra, e não do aprendizado.
 - **Recompensa maior com satisfação igual não conta como atender melhor:** a recompensa também premia mandar menos comandos.
 - **Limite:** a rede é o ambiente calibrado, e ninguém segurou um desses pedidos numa execução real. Um resultado positivo pede malha fechada; nenhum resultado liga o MAPPO nesses conflitos.
+
+### Resultado (2026-12-27)
+
+**As duas partes tiveram respostas opostas.** O MAPPO não atende melhor pela margem fixada, mas não vira regra fixa na maioria das sementes.
+
+| Parte | Medido | Resposta |
+| :-- | :-- | :-- |
+| não atende melhor | a escolhida (semente 204) fica 0,017 acima da RDL-N1; a margem é 0,02 | confirmada, por pouco |
+| vira regra fixa | 4 de 10 sementes repetem uma só ação | refutada |
+
+| Quem decide, nos 27 conflitos de validação | Satisfação | Recompensa | Custo |
+| :-- | --: | --: | --: |
+| RDL-N1 (mantém os dois) | 0,044 | 1,1 | 0,056 |
+| Melhor regra fixa (segura sempre o segundo lado) | 0,051 | 2,0 | 0,038 |
+| MAPPO escolhido (semente 204) | 0,062 | 2,8 | 0,038 |
+
+Descrição: satisfação é a mudança média da célula depois da decisão, no ambiente calibrado; custo é a fração de decisões com degradação. As 10 sementes foram elegíveis e ficaram entre 0,007 e 0,017 acima da RDL-N1.
+
+- **O que o MAPPO faz de diferente:** segura um dos pedidos. A escolhida segura o segundo lado em 23 dos 27 conflitos e o primeiro nos outros 4.
+- **Decisão:** nada muda no motor. Esses conflitos continuam com a RDL-N1.
+- **Limites:** os 27 conflitos de validação vêm de só quatro execuções, todas do S6E. São 0,7% dos conflitos, e em 87 dos 95 um dos pedidos já estava em vigor. Mais dados podem levar a diferença para qualquer lado da margem.
+
+Dados: `experiments/training/indiretos_fora_do_escopo/resultado.json`.
+
+## 16. Onde a família M atua (2026-12-27)
+
+**O que é.** Duas xApps mexem na mobilidade ao mesmo tempo: a MRO muda a margem A3, que define quando o usuário troca de célula, e outra xApp manda um usuário trocar de célula agora.
+
+| Item | Família M |
+| :-- | :-- |
+| Pedidos em conflito | `A3_OFFSET` (MRO) contra `HANDOVER` (Load Balancer ou Traffic Steering) |
+| Tipo | indireto, na mesma célula, ou entre células vizinhas |
+| Cenário | S5, com usuários em movimento |
+| Frequência no RIC real | 18 conflitos em 629 execuções: 17 com o Load Balancer e 1 com o Traffic Steering |
+| Situação típica | a margem já está em vigor, e o handover é novo |
+| O que a política escolhe | deixar os dois, segurar a margem ou segurar o handover |
+| Quem decide hoje | a RDL-N1 |
+
+- **O que não é da M:** handover contra teto de PRB é da C; handover contra potência ou estado de célula é da D; ping-pong entre células é da P, decidido pela proteção da Fase 1. Duas margens A3 na mesma célula são da E.
+- **Por que ainda não tem política em uso:** o treino de novembro não foi selecionado, e as partes 1 a 3 da coleta não trouxeram nenhum conflito da M.
+- **Coleta em curso:** parte 4, S5 no RIC real com o sorteio do §12, até 25 decisões ou 24 execuções. O treino segue o critério do §13 e precisa de pelo menos 20 conflitos.
+- **Depois do treino:** uma política escolhida só entra na malha fechada com um pré-registro novo.

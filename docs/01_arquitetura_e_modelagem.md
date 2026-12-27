@@ -254,16 +254,16 @@ A seleção entre as sementes treinadas e os resultados estão em [docs/05](05_t
 | Família | Conflito | Onde apareceu | Situação |
 | :-: | :-- | :-- | :-- |
 | A | direto, teto de PRB | S6 | política treinada e selecionada (semente 101, sha256 `bbbef58d…`); é a usada na campanha em malha fechada |
-| B | indireto, recursos da célula (teto de PRB, potência, peso do escalonador) | S1, S3, S6, S12 | sem política (poucos contextos reais) |
-| C | indireto, handover × teto de PRB | S2, S5, S11, G1 | ambiente calibrado implementado, sem política treinada |
-| D | energia × mobilidade (estado de célula, potência, handover) | S13, S15 | treino preliminar de 2026-11-22: política constante; checkpoint fora do repositório e fora da campanha |
-| E | direto em potência, peso do escalonador, margem A3 ou estado de célula | quase todo no S4 (EnergySaver × CCO) | idem |
-| M | margem A3 × handover (MRO × Traffic Steering) | rodadas de 2026-11-22 | treinada, não selecionada |
+| B | indireto ou entre células, recursos da célula (teto de PRB, potência, peso do escalonador) | S1, S3, S6, S6E, S12 | treinada com o RIC real; repete sempre a mesma ação ([docs/07](07_ambiente_ampliado_rdl_n2.md) §13) |
+| C | indireto, handover × teto de PRB | S2, S5, S11, G1 | treinada com o RIC real; repete sempre a mesma ação (§13) |
+| D | energia × mobilidade (estado de célula, potência, handover) | S6E, S13, S15 | treinada com o RIC real, com só 23 conflitos; repete sempre a mesma ação; coleta encerrada (§13) |
+| E | direto em potência, peso do escalonador, margem A3 ou estado de célula | S4 e S6E | treinada com o RIC real; escolhe conforme a situação (§13) |
+| M | margem A3 × handover (MRO × Load Balancer ou Traffic Steering) | S5 | sem política em uso; coleta no RIC real em curso ([docs/07](07_ambiente_ampliado_rdl_n2.md) §16) |
 | P | ping-pong de handover entre células | S5 | não passa pela RDL-N2: a proteção da Fase 1 decide antes do raciocínio |
 
 Conflitos implícitos, conflitos com a xApp Rogue e eventos agendados do cenário (`fault_injector`) não pertencem a nenhuma família e ficam com a Fase 1. Detalhes em [docs/07](07_ambiente_ampliado_rdl_n2.md).
 
-Consequência: com só a família A selecionada, a RDL-N2 recebe muitos conflitos e devolve quase todos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/06](06_rdl_hierarquica_malha_fechada.md) §5).
+As políticas de B, C, D e E só são usadas com `CARDL_FAMILIES_SELECTION`. Sem ela, só a família A tem política, e a RDL-N2 devolve quase todos os outros conflitos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/06](06_rdl_hierarquica_malha_fechada.md) §5).
 
 ## 7. Interfaces O-RAN
 
