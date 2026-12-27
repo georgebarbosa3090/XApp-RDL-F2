@@ -324,3 +324,36 @@ Descrição: médias de cinco sementes. A satisfação é "igual" nos quatro deg
 - **Limites:** não compara com a RDL-N1 sozinha. As reversões variam muito entre repetições da mesma semente, e a queda com 12 xApps pede confirmação.
 
 Resultado completo, figuras e dados: `docs/preregistros/23_variacoes_mappo.md` e `reports/avaliacao/rdl_n2_pr23_resultado_20261227.json`, na Fase 1.
+
+## 15. Os indiretos fora do escopo seriam melhor atendidos pelo MAPPO?
+
+Critério escrito em 2026-12-27, antes de qualquer treino ou recompensa calculada. É análise de execuções que já existem; nada é simulado.
+
+**O que são.** Conflitos em que duas xApps pedem, na mesma célula, parâmetros diferentes que mexem no mesmo indicador, e o par não forma nenhuma família. Hoje decide a RDL-N1.
+
+**O que já se sabia.** Só contagens, em 323 execuções no RIC real (pré-registros 18, 19, 22 e 23 da Fase 1, parte do 13 e do 20, e a coleta `N12X`):
+
+| Item | Valor |
+| :-- | --: |
+| Conflitos | 12.915 |
+| Indiretos fora do escopo | 95, em 20 execuções |
+| A RDL-N1 manteve os dois pedidos | 95 de 95 |
+| Um dos pedidos já estava em vigor | 87 de 95 |
+| Treino e validação (execuções separadas) | 68 e 27 |
+
+Descrição: contagem de `testar_indiretos.py --contar`. O S11, o S13 e o G2 ficam fora, porque têm UEs da mesma fatia com demandas diferentes, e o leitor recusa.
+
+**Hipótese.** O MAPPO não atende esses conflitos melhor que a RDL-N1 e tende a virar regra fixa.
+
+**Teste.** Os 95 conflitos entram como uma família provisória, com o ambiente, as 10 sementes (201 a 210), os 800 episódios e a regra de seleção do §13.
+
+| Parte | Confirmada se | Refutada se |
+| :-- | :-- | :-- |
+| não atende melhor | nenhuma semente é elegível, ou a escolhida fica a menos de 0,02 da satisfação da RDL-N1 | a escolhida passa a RDL-N1 em 0,02 ou mais na satisfação |
+| vira regra fixa | pelo menos 8 das 10 sementes repetem uma só ação na validação | menos de 8 |
+
+Descrição: 0,02 é a margem de satisfação do pré-registro 23. Satisfação é a mudança média da célula depois da decisão, nos conflitos de validação.
+
+- **Se a regra fixa for tão boa quanto o MAPPO,** o ganho é da regra, e não do aprendizado.
+- **Recompensa maior com satisfação igual não conta como atender melhor:** a recompensa também premia mandar menos comandos.
+- **Limite:** a rede é o ambiente calibrado, e ninguém segurou um desses pedidos numa execução real. Um resultado positivo pede malha fechada; nenhum resultado liga o MAPPO nesses conflitos.
