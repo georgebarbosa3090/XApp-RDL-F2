@@ -9,10 +9,11 @@ Levantamento da literatura feito em 2026-12-27. Documento só de revisão: nada 
 | Onde a RDL-N2 decide | Como é o problema | Técnica mais adequada | Força da evidência |
 | :-- | :-- | :-- | :-- |
 | Família A (teto de PRB) | dois agentes, uma célula cada, decisão em sequência | **IPPO** | medida aqui: +0,12 de recompensa (0,4%) sobre o MAPPO, só no ambiente calibrado |
-| Famílias B, C, D, E e M | um agente, um conflito por vez, poucos dados | **aprendizado a partir de decisões registradas (bandido contextual), com política em árvore** | indicação da literatura; **não medida aqui** |
+| Famílias B, C, D, E e M | um agente, um conflito por vez, poucos dados | **aprendizado a partir de decisões registradas (bandido contextual), com política em árvore** | literatura; medida aqui em B e E, **sem diferença detectada** para o MAPPO (§8) |
 
 - **Trocar de algoritmo deve render pouco.** Na família A, escolher a melhor opção de cada janela faz 28,79 de recompensa, contra 28,48 do MAPPO: diferença de 1,1%. Não é um teto exato, porque essa escolha não prevê o futuro, mas dá a ordem de grandeza.
 - **O limite maior está nos dados, e não no algoritmo.** Em malha fechada, nem o treino do MAPPO melhorou a satisfação ([docs/07 §14](07_ambiente_ampliado_rdl_n2.md)).
+- **Medido em B e E:** árvore e LinUCB não superaram o MAPPO além da margem de erro (§8).
 - **Não encontrei nenhum artigo que compare o MAPPO com outra técnica em conflitos entre xApps.** A comparação que existe é a nossa.
 
 ## 2. Como a busca foi feita
@@ -174,7 +175,7 @@ O que já foi medido na família A, em 1.000 episódios inéditos do ambiente ca
 ## 6. Conclusão
 
 1. **Família A:** o IPPO é o melhor candidato a substituto. É mais simples e foi um pouco melhor. O ganho de 0,4% é pequeno, ele viola um pouco mais e nunca rodou no RIC real.
-2. **Famílias B a E e M:** a técnica certa para o formato do problema é o bandido contextual que aprende com o registro. Isso é uma indicação, e só um teste pode confirmar.
+2. **Famílias B a E e M:** o formato do problema é o de bandido contextual. No teste em B e E, a árvore que aprende do registro empatou com o MAPPO, dentro da margem de erro (§8). A vantagem dela é ser simples e explicável, e não decidir melhor.
 3. **MAPPO:** continua defensável na família A e como ponto de comparação. Nas outras famílias, chamá-lo de multiagente não descreve o que ele faz ali.
 4. **HAPPO, HASAC e MAT:** não compensam agora. Os ganhos relatados são com muitos agentes, agentes diferentes ou milhões de passos.
 5. **Regra com medidas:** toda técnica nova tem de vencê-la, e não só o MAPPO.
@@ -221,30 +222,31 @@ Descrição: árvore ajustada em 362 conflitos e conferida em outros 139, de exe
 
 ### 7.3 Ordem sugerida
 
-1. **Terminar o teste do §8.** Ele diz se há política melhor que a regra fixa.
-2. **Destilar a política que vencer** numa árvore e conferir no RIC, com pré-registro.
+1. **Partir do teste do §8.** Na B há política melhor que a RDL-N1; na E, não.
+2. **Destilar a política que for usada no RIC** numa árvore e conferir na malha fechada, com pré-registro.
 3. **Montar vários RICs** com cenários diferentes.
 4. **Só então testar o federado,** contra o treino local e o centralizado.
 
-## 8. Teste em andamento
+## 8. Teste nas famílias B e E
 
-Iniciado em 2026-12-27, com o [critério publicado antes do treino](../experiments/tecnicas_n2/criterio.md). O XGBoost e a GNN não entram nele: exigem um critério próprio.
+**Nenhuma técnica superou o MAPPO além da margem de erro.** Teste feito em 2026-12-27, com o [critério publicado antes do treino](../experiments/tecnicas_n2/criterio.md). Detalhes no [resultado](../experiments/tecnicas_n2/resultado.md).
 
-| Item | Como é |
-| :-- | :-- |
-| Dados | os conflitos já coletados pela N12X, sem simulação nova |
-| Comparados | MAPPO atual, duplamente robusto com árvore, LinUCB, melhor ação fixa e RDL-N1 |
-| Famílias | B e E, as únicas com mais de 450 conflitos |
-| Separação | execuções inteiras fora do treino, para não misturar treino e avaliação |
-| Relato | várias sementes e intervalo de confiança, como recomendam [32] e [33] |
-| Malha fechada | só se alguma técnica passar da melhor ação fixa, com pré-registro próprio |
+![Ganho de cada técnica sobre a RDL-N1](assets/tecnicas_n2.png)
+
+Descrição: ganho por conflito, medido na rede 1 s depois da decisão, em 466 conflitos da B e 478 da E, sem simulação nova.
+
+- **Árvore e LinUCB contra o MAPPO:** sem diferença detectada nas duas famílias. A árvore ficou na frente nas duas, dentro da margem.
+- **Árvore contra a melhor ação fixa:** melhor nas duas famílias; na E, no limite. O MAPPO não superou a melhor ação fixa em nenhuma.
+- **Contra a RDL-N1:** na B, MAPPO, árvore e LinUCB são melhores. Na E, nenhuma é.
+- **Consequência:** nenhuma técnica vai para a malha fechada. O XGBoost e a GNN não entraram; exigem critério próprio.
+- **Relato:** várias sementes e intervalo por reamostragem, como recomendam [32] e [33].
 
 ## 9. Limites deste levantamento
 
 - Não é revisão sistemática, e pode haver artigo recente que a busca não trouxe.
 - Vários resultados são dos próprios autores da técnica, sem repetição independente.
 - A maioria dos trabalhos de conflito entre xApps usa simulador próprio, com duas xApps e sem teste estatístico.
-- As recomendações para as famílias B a E e M são argumento, e não medição.
+- As recomendações para as famílias C, D e M são argumento, e não medição.
 
 ## 10. Referências
 
