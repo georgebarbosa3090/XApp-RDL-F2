@@ -304,3 +304,23 @@ Com um único conflito de validação, a escolha da D não tem base estatística
 - **A família C tem pouca base:** 6 conflitos de validação. Segurar sempre o handover evita o custo dele no modelo, e pode prender o usuário numa célula ruim.
 - **Escolha da E:** 6 das 10 sementes viraram regra fixa. O resultado vale para a semente 209, e não para o MAPPO em geral.
 - **Controle sem treino:** as mesmas redes, sem nenhuma atualização, estão em `experiments/training/nao_treinada/`, para o pré-registro 23 da Fase 1.
+
+## 14. O que o treino mudou na malha fechada (2026-12-27)
+
+**A satisfação não melhorou; a estabilidade, sim.** São 45 execuções no RIC real, S6E com 6 a 12 xApps, da campanha do pré-registro 23 da Fase 1. A comparação é entre estas políticas (A, B, C, D e E) e as mesmas redes sem treino (`nao_treinada/`).
+
+| Medida, com 6 / 8 / 10 / 12 xApps | Com treino | Sem treino |
+| :-- | :-: | :-: |
+| Satisfação | 0,677 / 0,678 / 0,675 / 0,669 | 0,681 / 0,677 / 0,680 / 0,682 |
+| Reversões por execução | 1,0 / 2,0 / 0,8 / 1,2 | 3,8 / 2,2 / 3,8 / 10,0 |
+| Comandos por execução | 18 / 17 / 16 / 17 | 38 / 38 / 42 / 46 |
+
+Descrição: médias de cinco sementes. A satisfação é "igual" nos quatro degraus, pela margem de 0,02; as reversões são "melhor" com treino só com 12 xApps e "misto" nos outros.
+
+- **O ganho no modelo de treino (§13) não apareceu como atendimento na rede.**
+- **Na família B, a política repete uma ação** em 695 de 695 conflitos: segura a primeira. A estabilidade vem daí, e uma regra fixa faria o mesmo.
+- **Sem treino, 912 de 2.041 conflitos voltam à RDL-N1** por pouca confiança.
+- **A família A ainda depende da ordem de chegada** ([docs/05 §6](05_treino_mappo_calibrado.md)): os mesmos três pedidos deram três vencedores diferentes com limiar 1,2.
+- **Limite:** não compara com a RDL-N1 sozinha.
+
+Resultado completo, figuras e dados: `docs/preregistros/23_variacoes_mappo.md` e `reports/avaliacao/rdl_n2_pr23_resultado_20261227.json`, na Fase 1.
