@@ -13,6 +13,6 @@ Aqui fica só o que é próprio da Fase 2. O núcleo (percepção, TVS/EEVS, Saf
 | 05 | [Treino do MAPPO](05_treino_mappo_calibrado.md) | treino, seleção e avaliação no ambiente calibrado | atual |
 | 06 | [RDL hierárquica na malha fechada](06_rdl_hierarquica_malha_fechada.md) | RDL-N1 e RDL-N2 juntas no laço da Fase 1 | atual |
 | 07 | [Outras famílias de conflito](07_ambiente_ampliado_rdl_n2.md) | ambientes, exploração N12X e nova coleta | em preparação |
-| 08 | [Levantamento de técnicas e MAPPO](08_levantamento_tecnicas_e_mappo.md) | outras técnicas de aprendizado comparadas com o MAPPO, com 33 referências | referência |
+| 08 | [Levantamento de técnicas e MAPPO](08_levantamento_tecnicas_e_mappo.md) | outras técnicas comparadas com o MAPPO, destilação e aprendizado federado, com 53 referências | referência |
 | — | [Saneamento de 2026-11-10](SANEAMENTO_20261110.md) | remoção dos dados sintéticos | histórico |
 | — | [Perfil de compatibilidade](compliance/CARDL_F2_COMPATIBILITY_PROFILE.md) | contrato F1↔F2 e portões F2-G0 a F2-G12 | atual |
