@@ -1,0 +1,45 @@
+{
+  "schema": "xapp-rdl-f2/untrained-control/v1",
+  "rule": "controle sem treino: pesos iniciais da semente da política em uso",
+  "publication_eligible": false,
+  "dims": {
+    "obs": 44,
+    "global": 46,
+    "actions": 4,
+    "agents": 1
+  },
+  "families": {
+    "B": {
+      "selected": {
+        "seed": 201,
+        "checkpoint": "experiments/training/nao_treinada/B/actor_critic.pt",
+        "sha256": "7c2416f9bcc80561a650ca9801ad74293f546b6e3fdac3b722c109597ec2c623",
+        "untrained_twin_of": "72f6f1178a5c9f29a91fd6f0c7eadaef197c29154c7aa9de1ba29aac06c31bea"
+      }
+    },
+    "C": {
+      "selected": {
+        "seed": 201,
+        "checkpoint": "experiments/training/nao_treinada/C/actor_critic.pt",
+        "sha256": "2d5be93d07125b85b8b269d7a2dcc484e6381f07dd10a781b0f7a0d7fe34578f",
+        "untrained_twin_of": "155a2560f0e3df2de159c3a2b93edf372e40f5c47fab6d08a0cb4f3622e9755d"
+      }
+    },
+    "D": {
+      "selected": {
+        "seed": 201,
+        "checkpoint": "experiments/training/nao_treinada/D/actor_critic.pt",
+        "sha256": "99b93b7f03e2ae9c9d7724cff141f8aa22db8c462a5c20a15ba400c52f50c527",
+        "untrained_twin_of": "113a5fc9ed8958cd8b9513a9cf5be2f3264bcc1b710854f817d7c6aba3df7e6d"
+      }
+    },
+    "E": {
+      "selected": {
+        "seed": 209,
+        "checkpoint": "experiments/training/nao_treinada/E/actor_critic.pt",
+        "sha256": "fdf3b74cd03af58c27df053986b8c95bdd8f57903a480fa8fee830ed215565ac",
+        "untrained_twin_of": "229954fcc7ddf69835ee1d932bcbc549ed9dbf9ec161e3b808fde3dc393f5e2f"
+      }
+    }
+  }
+}

@@ -76,7 +76,7 @@ def _f1_version() -> Dict[str, str]:
 
 def collect_episode(env: CalibratedSliceEnv, agent: MAPPO, seed: int) -> Dict[str, np.ndarray]:
     obs = env.reset(seed=seed)
-    rec: Dict[str, List] = {k: [] for k in ("obs", "mask", "action", "logp", "state", "next_state", "reward", "cost", "done")}
+    rec: Dict[str, List] = {k: [] for k in ("obs", "next_obs", "mask", "action", "logp", "state", "next_state", "reward", "cost", "done")}
     done = False
     while not done:
         masks = [env.action_mask(a) for a in range(N_AGENTS)]
@@ -85,7 +85,7 @@ def collect_episode(env: CalibratedSliceEnv, agent: MAPPO, seed: int) -> Dict[st
         next_obs, reward, cost, done, info = env.step(actions)
         if agent.cfg.per_agent:
             reward, cost = info.agent_reward, info.agent_cost
-        rec["obs"].append(np.stack(obs)); rec["mask"].append(np.stack(masks))
+        rec["obs"].append(np.stack(obs)); rec["next_obs"].append(np.stack(next_obs)); rec["mask"].append(np.stack(masks))
         rec["action"].append(actions); rec["logp"].append(logps)
         rec["state"].append(state); rec["next_state"].append(env.global_state())
         rec["reward"].append(reward); rec["cost"].append(cost); rec["done"].append(float(done))
@@ -228,6 +228,60 @@ def train_seed(seed: int, episodes: int, out: Path, env_cfg: EnvConfig, cfg: Map
     return manifest
 
 
+def train_bandit_seed(seed: int, episodes: int, out: Path, env_cfg, episodes_per_update: int = 32) -> Dict:
+    """Bandido contextual (``cardl/marl/bandit.py``) com o mesmo orçamento de episódios, os mesmos episódios sorteados
+    pela semente e a mesma ascensão dual a cada ``episodes_per_update`` episódios do MAPPO por agente."""
+    from cardl.marl.bandit import LinUCB
+    set_determinism(seed)
+    run_dir = out / f"linucb_seed{seed}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    env = env_cfg.make(seed)
+    dims = dims_of(env_cfg.interface)
+    agent = LinUCB(dims.obs, dims.actions)
+    agent.interface = env_cfg.interface
+    rng = np.random.default_rng(seed)
+    t0, rows = time.time(), []
+    for ep in range(0, episodes, episodes_per_update):
+        costs, rewards = [], 0.0
+        for _ in range(episodes_per_update):
+            obs, done = env.reset(seed=int(rng.integers(0, 2**31 - 1))), False
+            while not done:
+                masks = [env.action_mask(a) for a in range(N_AGENTS)]
+                actions, _ = agent.act(obs, masks)
+                next_obs, _, _, done, info = env.step(actions)
+                for a in range(N_AGENTS):
+                    if masks[a].sum() > 1.5:                      # só onde havia o que decidir, como o MAPPO por agente
+                        agent.update_one(obs[a], actions[a], info.agent_reward[a], info.agent_cost[a])
+                costs += list(info.agent_cost)
+                rewards += float(sum(info.agent_reward)) / N_AGENTS
+                obs = next_obs
+        agent.dual_step(float(np.mean(costs)))
+        rows.append({"episode": ep + episodes_per_update, "reward_per_episode": rewards / episodes_per_update,
+                     "cost_rate": float(np.mean(costs)), "lagrange": agent.lagrange})
+    elapsed = time.time() - t0
+    with (run_dir / "convergence.csv").open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    sha = agent.save(str(run_dir / "linucb.npz"), {"seed": seed})
+    evaluation = {"eval_seeds": EVAL_SEEDS, "LINUCB": evaluate(bandit_policy(agent), EVAL_SEEDS, env_cfg)}
+    (run_dir / "evaluation.json").write_text(json.dumps(evaluation, indent=2), encoding="utf-8")
+    manifest = {"schema": "xapp-rdl-f2/linucb-training/v1", "environment": "CALIBRATED_SURROGATE", "publication_eligible": False,
+                "git_sha": _git_sha(REPO), "git_dirty": _git_dirty(REPO), "phase1": _f1_version(), "seed": seed,
+                "episodes": episodes, "episodes_per_update": episodes_per_update, "training_time_s": round(elapsed, 1),
+                "interface": agent.interface, "env_config": asdict(env_cfg), "linucb_config": asdict(agent.cfg),
+                "checkpoint": {"file": "linucb.npz", "sha256": sha}, "final": rows[-1]}
+    (run_dir / "training_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    return manifest
+
+
+def bandit_policy(agent) -> Callable[[CalibratedSliceEnv], List[int]]:
+    """Política gulosa do bandido, com a observação e a máscara com que ele foi treinado."""
+    def act(env: CalibratedSliceEnv) -> List[int]:
+        return agent.act([env.observe(a) for a in range(N_AGENTS)], [env.action_mask(a) for a in range(N_AGENTS)], greedy=True)[0]
+    return act
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seeds", nargs="+", type=int, default=[101, 102, 103])
@@ -235,11 +289,18 @@ def main(argv=None) -> int:
     p.add_argument("--out", default=str(REPO / "experiments" / "training"))
     p.add_argument("--motor", action="store_true", help="treina nas condições do uso real (docs/05 §7)")
     p.add_argument("--celula", action="store_true", help="um teto por célula e KPM por fatia (docs/05 §8)")
+    p.add_argument("--algoritmo", choices=("mappo", "ippo", "linucb"), default="mappo",
+                   help="com --celula: ippo (crítico por agente) ou linucb (bandido contextual), docs/05 §10")
     args = p.parse_args(argv)
+    if args.algoritmo != "mappo" and not args.celula:
+        p.error("--algoritmo ippo ou linucb só com --celula")
     for seed in args.seeds:
-        if args.celula:
+        if args.celula and args.algoritmo == "linucb":
+            m = train_bandit_seed(seed, args.episodes or TREINO_V3["episodes"], Path(args.out), CellConfig(), TREINO_V3["episodes_per_update"])
+        elif args.celula:
             m = train_seed(seed, args.episodes or TREINO_V3["episodes"], Path(args.out), CellConfig(),
-                           MappoConfig(gamma=TREINO_V3["gamma"], per_agent=TREINO_V3["per_agent"]), TREINO_V3["episodes_per_update"])
+                           MappoConfig(gamma=TREINO_V3["gamma"], per_agent=TREINO_V3["per_agent"], ippo=args.algoritmo == "ippo"),
+                           TREINO_V3["episodes_per_update"])
         else:
             m = train_seed(seed, args.episodes or 400, Path(args.out), EnvConfig(motor=args.motor), MappoConfig())
         print(json.dumps({"seed": seed, "final": m["final"], "checkpoint": m["checkpoint"]}, ensure_ascii=False))

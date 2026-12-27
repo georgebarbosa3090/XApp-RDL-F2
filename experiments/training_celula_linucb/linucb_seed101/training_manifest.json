@@ -1,0 +1,76 @@
+{
+  "schema": "xapp-rdl-f2/linucb-training/v1",
+  "environment": "CALIBRATED_SURROGATE",
+  "publication_eligible": false,
+  "git_sha": "b0d89b90f3b02f3fef616ecedd9ede2bba8999dc",
+  "git_dirty": false,
+  "phase1": {
+    "package": "xapp-rdl-f1",
+    "version": "1.1.0",
+    "git_sha": "551acabafe8744db773c1de3e5c85e3adc8ab4f4",
+    "git_dirty": false
+  },
+  "seed": 101,
+  "episodes": 8000,
+  "episodes_per_update": 32,
+  "training_time_s": 185.5,
+  "interface": "celula-v3",
+  "env_config": {
+    "steps_per_episode": 40,
+    "critical_sla": 0.95,
+    "w_sla": 0.9,
+    "w_stability": 0.1,
+    "critical_weight": 0.6,
+    "efficiency": [
+      0.25,
+      4.0
+    ],
+    "other_slice_probability": 0.6,
+    "load_embb": [
+      0.1,
+      2.0
+    ],
+    "load_other": [
+      0.02,
+      1.2
+    ],
+    "ue_limit_probability": 0.35,
+    "ue_limit_pct": [
+      8.0,
+      60.0
+    ],
+    "util_factor": [
+      0.85,
+      1.0
+    ],
+    "delay_free_ms": [
+      2.0,
+      6.0
+    ],
+    "delay_full_ms": [
+      2.0,
+      40.0
+    ],
+    "demand_noise": 0.05,
+    "load_change_probability": 0.05,
+    "ro_probability": 0.7,
+    "motor": true,
+    "interface": "celula-v3"
+  },
+  "linucb_config": {
+    "alpha": 0.5,
+    "cost_limit": 0.05,
+    "lr_lagrange": 0.05,
+    "lagrange_init": 0.5
+  },
+  "checkpoint": {
+    "file": "linucb.npz",
+    "sha256": "1b3f99a930421ef7cad924909f593bba61a4662753d3279b1177f2e29d3419ec"
+  },
+  "final": {
+    "episode": 8000,
+    "reward_per_episode": -3.4413119918324617,
+    "cost_rate": 0.027734375,
+    "lagrange": 0.09943359375000005
+  }
+}

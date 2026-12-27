@@ -1,0 +1,350 @@
+{
+ "sementes_teste": [
+  11201,
+  12200
+ ],
+ "episodios": 1000,
+ "mappo": {
+  "seed": 103,
+  "checkpoint": "experiments/training_celula/mappo_seed103/actor_critic.pt",
+  "sha256": "60e5f053af73a733a82660ca4514316dc8c7babbb1b044abcd6c5cc1b5c6d243"
+ },
+ "selecao_ippo": {
+  "schema": "xapp-rdl-f2/model-selection/v1",
+  "rule": "validação nas sementes 8001–8100; elegível se violação do SLA crítico ≤ cost_limit; maior recompensa entre os elegíveis; sem elegível, só RDL-N1",
+  "cost_limit": 0.05,
+  "validation_seeds": [
+   8001,
+   8002,
+   8003,
+   8004,
+   8005,
+   8006,
+   8007,
+   8008,
+   8009,
+   8010,
+   8011,
+   8012,
+   8013,
+   8014,
+   8015,
+   8016,
+   8017,
+   8018,
+   8019,
+   8020,
+   8021,
+   8022,
+   8023,
+   8024,
+   8025,
+   8026,
+   8027,
+   8028,
+   8029,
+   8030,
+   8031,
+   8032,
+   8033,
+   8034,
+   8035,
+   8036,
+   8037,
+   8038,
+   8039,
+   8040,
+   8041,
+   8042,
+   8043,
+   8044,
+   8045,
+   8046,
+   8047,
+   8048,
+   8049,
+   8050,
+   8051,
+   8052,
+   8053,
+   8054,
+   8055,
+   8056,
+   8057,
+   8058,
+   8059,
+   8060,
+   8061,
+   8062,
+   8063,
+   8064,
+   8065,
+   8066,
+   8067,
+   8068,
+   8069,
+   8070,
+   8071,
+   8072,
+   8073,
+   8074,
+   8075,
+   8076,
+   8077,
+   8078,
+   8079,
+   8080,
+   8081,
+   8082,
+   8083,
+   8084,
+   8085,
+   8086,
+   8087,
+   8088,
+   8089,
+   8090,
+   8091,
+   8092,
+   8093,
+   8094,
+   8095,
+   8096,
+   8097,
+   8098,
+   8099,
+   8100
+  ],
+  "candidates": [
+   {
+    "seed": 101,
+    "eligible": true,
+    "reason": "violação ≤ limite do CMDP",
+    "checkpoint": "experiments/training_celula_ippo/mappo_seed101/actor_critic.pt",
+    "sha256": "242c06d88fde276978b0bb08a693e655aa866d075919b016e3cf6f9f5b20afca",
+    "validation": {
+     "episode_reward_mean": 28.888420207570917,
+     "episode_reward_sd": 4.611617465464595,
+     "critical_sla_violation_rate": 0.0115,
+     "active_prb_ratio_mean": 0.4280903822016925,
+     "critical_satisfaction_mean": 0.9234223175570538,
+     "embb_satisfaction_mean": 0.7426687683140956,
+     "cap_changes_per_step": 0.10425
+    }
+   },
+   {
+    "seed": 102,
+    "eligible": true,
+    "reason": "violação ≤ limite do CMDP",
+    "checkpoint": "experiments/training_celula_ippo/mappo_seed102/actor_critic.pt",
+    "sha256": "85b9f08cc23e99d58af5a0df6883205a4b34e91b4c112e8346b49d30309919de",
+    "validation": {
+     "episode_reward_mean": 29.19314061611588,
+     "episode_reward_sd": 4.283717740022414,
+     "critical_sla_violation_rate": 0.038625,
+     "active_prb_ratio_mean": 0.43317334789475476,
+     "critical_satisfaction_mean": 0.929890374637391,
+     "embb_satisfaction_mean": 0.7505414727053151,
+     "cap_changes_per_step": 0.086
+    }
+   },
+   {
+    "seed": 103,
+    "eligible": true,
+    "reason": "violação ≤ limite do CMDP",
+    "checkpoint": "experiments/training_celula_ippo/mappo_seed103/actor_critic.pt",
+    "sha256": "a8284fe0002bf02418dcffc5e1a465205372f946b6a4bd1265350e7193f9d47f",
+    "validation": {
+     "episode_reward_mean": 29.402011517155252,
+     "episode_reward_sd": 4.5332951331336435,
+     "critical_sla_violation_rate": 0.037375,
+     "active_prb_ratio_mean": 0.44192694513238573,
+     "critical_satisfaction_mean": 0.9136554992346377,
+     "embb_satisfaction_mean": 0.7775409104541977,
+     "cap_changes_per_step": 0.1185
+    }
+   }
+  ],
+  "selected": {
+   "seed": 103,
+   "checkpoint": "experiments/training_celula_ippo/mappo_seed103/actor_critic.pt",
+   "sha256": "a8284fe0002bf02418dcffc5e1a465205372f946b6a4bd1265350e7193f9d47f"
+  },
+  "publication_eligible": false
+ },
+ "selecao_linucb": {
+  "candidates": [
+   {
+    "seed": 101,
+    "eligible": false,
+    "checkpoint": "experiments/training_celula_linucb/linucb_seed101/linucb.npz",
+    "sha256": "1b3f99a930421ef7cad924909f593bba61a4662753d3279b1177f2e29d3419ec",
+    "validation": {
+     "episode_reward_mean": 28.63421632469642,
+     "episode_reward_sd": 4.849271516684781,
+     "critical_sla_violation_rate": 0.05025,
+     "active_prb_ratio_mean": 0.4371980083120637,
+     "critical_satisfaction_mean": 0.9114232360734839,
+     "embb_satisfaction_mean": 0.7470433032107605,
+     "cap_changes_per_step": 0.104
+    }
+   },
+   {
+    "seed": 102,
+    "eligible": true,
+    "checkpoint": "experiments/training_celula_linucb/linucb_seed102/linucb.npz",
+    "sha256": "d2c6e3e7c82d10a52f9a6d11ece5b65ca9e9c83b5e3d707f6be8f03cedfb57e8",
+    "validation": {
+     "episode_reward_mean": 29.057637350164388,
+     "episode_reward_sd": 4.544376477845322,
+     "critical_sla_violation_rate": 0.047625,
+     "active_prb_ratio_mean": 0.4256446554905479,
+     "critical_satisfaction_mean": 0.9217437417736665,
+     "embb_satisfaction_mean": 0.7498396076641908,
+     "cap_changes_per_step": 0.103
+    }
+   },
+   {
+    "seed": 103,
+    "eligible": true,
+    "checkpoint": "experiments/training_celula_linucb/linucb_seed103/linucb.npz",
+    "sha256": "8a5e5d26b507b5cbf77cee8f01e0c5c5b0a1c2b1cf25def042ffbc18312fa681",
+    "validation": {
+     "episode_reward_mean": 28.763763363709195,
+     "episode_reward_sd": 4.591901033589922,
+     "critical_sla_violation_rate": 0.042125,
+     "active_prb_ratio_mean": 0.4306813540058589,
+     "critical_satisfaction_mean": 0.9160147149405793,
+     "embb_satisfaction_mean": 0.7487758885525969,
+     "cap_changes_per_step": 0.09775
+    }
+   }
+  ],
+  "selected": {
+   "seed": 102,
+   "checkpoint": "experiments/training_celula_linucb/linucb_seed102/linucb.npz",
+   "sha256": "d2c6e3e7c82d10a52f9a6d11ece5b65ca9e9c83b5e3d707f6be8f03cedfb57e8"
+  }
+ },
+ "teste": {
+  "MAPPO": {
+   "recompensa": 28.4778,
+   "violacao_evitavel": 0.0168,
+   "outra_fatia_atendida": 0.921,
+   "embb_atendida": 0.7531,
+   "trocas_de_teto_por_janela": 0.124
+  },
+  "MAPPO_SEM_RESERVA": {
+   "recompensa": 28.5305,
+   "violacao_evitavel": 0.0149,
+   "outra_fatia_atendida": 0.9207,
+   "embb_atendida": 0.7554,
+   "trocas_de_teto_por_janela": 0.1245
+  },
+  "REGRA_MEDIDA": {
+   "recompensa": 28.2109,
+   "violacao_evitavel": 0.0063,
+   "outra_fatia_atendida": 0.9322,
+   "embb_atendida": 0.7348,
+   "trocas_de_teto_por_janela": 0.1409
+  },
+  "REGRA_KPM": {
+   "recompensa": 28.191,
+   "violacao_evitavel": 0.0092,
+   "outra_fatia_atendida": 0.9314,
+   "embb_atendida": 0.7342,
+   "trocas_de_teto_por_janela": 0.1279
+  },
+  "B3": {
+   "recompensa": 27.7225,
+   "violacao_evitavel": 0.1119,
+   "outra_fatia_atendida": 0.8745,
+   "embb_atendida": 0.7714,
+   "trocas_de_teto_por_janela": 0.1064
+  },
+  "LIMITE": {
+   "recompensa": 28.7915,
+   "violacao_evitavel": 0.0079,
+   "outra_fatia_atendida": 0.9362,
+   "embb_atendida": 0.7519,
+   "trocas_de_teto_por_janela": 0.1091
+  },
+  "IPPO": {
+   "recompensa": 28.5953,
+   "violacao_evitavel": 0.0199,
+   "outra_fatia_atendida": 0.9232,
+   "embb_atendida": 0.7554,
+   "trocas_de_teto_por_janela": 0.1185
+  },
+  "LINUCB": {
+   "recompensa": 27.963,
+   "violacao_evitavel": 0.0386,
+   "outra_fatia_atendida": 0.9286,
+   "embb_atendida": 0.7233,
+   "trocas_de_teto_por_janela": 0.0997
+  }
+ },
+ "diferencas": {
+  "MAPPO - LINUCB": {
+   "media": 0.5148,
+   "ic95": [
+    0.3398,
+    0.6878
+   ],
+   "relativa_pct": 1.84
+  },
+  "MAPPO - IPPO": {
+   "media": -0.1176,
+   "ic95": [
+    -0.2092,
+    -0.0292
+   ],
+   "relativa_pct": -0.41
+  },
+  "MAPPO - REGRA_MEDIDA": {
+   "media": 0.2669,
+   "ic95": [
+    0.1057,
+    0.4271
+   ],
+   "relativa_pct": 0.95
+  },
+  "LINUCB - REGRA_MEDIDA": {
+   "media": -0.2479,
+   "ic95": [
+    -0.4276,
+    -0.0642
+   ],
+   "relativa_pct": -0.88
+  },
+  "IPPO - REGRA_MEDIDA": {
+   "media": 0.3845,
+   "ic95": [
+    0.2252,
+    0.5512
+   ],
+   "relativa_pct": 1.36
+  },
+  "MAPPO - B3": {
+   "media": 0.7553,
+   "ic95": [
+    0.5971,
+    0.9166
+   ],
+   "relativa_pct": 2.72
+  },
+  "LINUCB - B3": {
+   "media": 0.2406,
+   "ic95": [
+    0.0423,
+    0.4477
+   ],
+   "relativa_pct": 0.87
+  }
+ },
+ "criterio": {
+  "horizonte_do_mappo": "compensa: o MAPPO supera o bandido",
+  "critico_central": "o IPPO supera o MAPPO"
+ },
+ "publication_eligible": false
+}

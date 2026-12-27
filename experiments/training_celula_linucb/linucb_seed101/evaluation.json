@@ -1,0 +1,33 @@
+{
+  "eval_seeds": [
+    9001,
+    9002,
+    9003,
+    9004,
+    9005,
+    9006,
+    9007,
+    9008,
+    9009,
+    9010,
+    9011,
+    9012,
+    9013,
+    9014,
+    9015,
+    9016,
+    9017,
+    9018,
+    9019,
+    9020
+  ],
+  "LINUCB": {
+    "episode_reward_mean": 27.584002447922604,
+    "episode_reward_sd": 5.2706430207121455,
+    "critical_sla_violation_rate": 0.0125,
+    "active_prb_ratio_mean": 0.4119265706101243,
+    "critical_satisfaction_mean": 0.9387445867431962,
+    "embb_satisfaction_mean": 0.6717107459347025,
+    "cap_changes_per_step": 0.1125
+  }
+}
