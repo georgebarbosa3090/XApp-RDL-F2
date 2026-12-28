@@ -296,7 +296,7 @@ Descrição: decisões nos conflitos de validação. Na família B, 461 dos 479 
 
 Com um único conflito de validação, a escolha da D não tem base estatística: serve de registro, não de evidência de que o MAPPO decide melhor. A seleção com a D está em `experiments/training/familias_n12x/selection_com_d.json`, separada. A `selection.json`, com B, C e E, não mudou. A campanha do pré-registro 23 recomeçou com a seleção que tem a D (emenda 1).
 
-**A M fica com a RDL-N1.** Ela não foi coletada nesta parte (§16).
+**A M fica com a RDL-N1.** Ela não foi coletada nesta parte; o treino dela veio depois (§16).
 
 **Limites**
 
@@ -396,6 +396,48 @@ Dados: `experiments/training/indiretos_fora_do_escopo/resultado.json`.
 | Quem decide hoje | a RDL-N1 |
 
 - **O que não é da M:** handover contra teto de PRB é da C; handover contra potência ou estado de célula é da D; ping-pong entre células é da P, decidido pela proteção da Fase 1. Duas margens A3 na mesma célula são da E.
-- **Por que ainda não tem política em uso:** o treino de novembro não foi selecionado, e as partes 1 a 3 da coleta não trouxeram nenhum conflito da M.
-- **Coleta em curso:** parte 4, S5 no RIC real com o sorteio do §12, até 25 decisões ou 24 execuções. O treino segue o critério do §13 e precisa de pelo menos 20 conflitos.
+- **Por que não tinha política:** o treino de novembro não foi selecionado, e as partes 1 a 3 da coleta não trouxeram nenhum conflito da M.
+- **Coleta:** parte 4, S5 no RIC real com o sorteio do §12, concluída em 2026-12-27. O treino segue o critério do §13.
 - **Depois do treino:** uma política escolhida só entra na malha fechada com um pré-registro novo.
+
+### Resultado do treino (2026-12-27)
+
+**O MAPPO não aprendeu a escolher na família M.** As 10 sementes viraram a mesma regra fixa: segurar sempre o handover. No modelo de treino ela é melhor que a RDL-N1. Na rede medida, a vantagem não passa da margem de erro.
+
+![Família M no modelo de treino e na rede medida](assets/familia_m.png)
+
+Descrição: recompensa de manter os dois pedidos e de segurar o handover. As duas escalas são diferentes: à esquerda, a soma de um episódio; à direita, centésimos por conflito.
+
+```mermaid
+flowchart LR
+    M["MRO<br/>margem A3, já em vigor"] --> C{"conflito da<br/>família M"}
+    L["Load Balancer<br/>handover novo"] --> C
+    C -->|"RDL-N1"| D["mantém os dois:<br/>o usuário troca de célula"]
+    C -->|"MAPPO, 9 de 9"| S["segura o handover:<br/>nada muda na rede"]
+```
+
+| Item | Valor |
+| :-- | :-- |
+| Coleta | 13 execuções válidas do S5, 28 conflitos em 10 delas, todos do Load Balancer contra a MRO |
+| Treino e validação | 19 e 9 conflitos, em execuções separadas |
+| Modelo de treino | RDL-N1 −2,2; melhor regra fixa 0,0; MAPPO 0,0 (semente 201) |
+| Sementes que não viraram regra fixa | 0 de 10 |
+
+| Na rede medida, 1 s depois | Manter os dois (10) | Segurar o handover (18) | Diferença | Intervalo de 95% |
+| :-- | --: | --: | --: | :-: |
+| Recompensa | −9,9 | −4,9 | +5,0 | −2,0 a +11,0 |
+| Sem o custo de mandar o comando | −7,9 | −4,9 | +3,0 | −4,0 a +9,0 |
+
+Descrição: centésimos de recompensa por conflito, na célula de origem. A ação foi sorteada em cada conflito, então a comparação é direta. Esta conta foi feita depois do treino e não faz parte do critério.
+
+- **Por que virou regra fixa:** a margem já estava em vigor nos 28 conflitos. Segurar o handover equivale a não fazer nada, e no modelo isso vale zero, sem custo nem risco.
+- **Decisão:** nada muda no motor. A família M continua com a RDL-N1, e a política fica registrada em `experiments/training/familias_n12x/fam_M/`, fora da `selection.json`.
+- **O que faltaria para usar a regra:** um pré-registro novo e malha fechada. Para isso basta a regra fixa; o MAPPO não acrescenta nada aqui.
+
+**Limites**
+
+- São poucos dados: 9 conflitos de validação, de só duas execuções.
+- A medida olha a célula de origem 1 s depois. O efeito na célula de destino e no usuário fica fora.
+- Segurar sempre pode prender o usuário numa célula carregada, e esta conta não mostra isso.
+
+**Dados e código:** execuções no ramo `feat/coleta-n12x-m` da Fase 1 (`e68f8bf`); código da Fase 2 em `66d32d0` e da Fase 1 em `9c759cc`; lista em `dados_manifesto_com_m.json`; conta da rede em `experiments/tecnicas_n2/conferir_familia_m.py`.
