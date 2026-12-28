@@ -246,7 +246,7 @@ Descrição: ganho por conflito, medido na rede 1 s depois da decisão, em 466 c
 - Não é revisão sistemática, e pode haver artigo recente que a busca não trouxe.
 - Vários resultados são dos próprios autores da técnica, sem repetição independente.
 - A maioria dos trabalhos de conflito entre xApps usa simulador próprio, com duas xApps e sem teste estatístico.
-- As recomendações para as famílias C, D e M são argumento, e não medição.
+- As recomendações para as famílias C e D são argumento, e não medição. Na M, o MAPPO virou regra fixa ([docs/07 §16](07_ambiente_ampliado_rdl_n2.md)).
 
 ## 10. Referências
 

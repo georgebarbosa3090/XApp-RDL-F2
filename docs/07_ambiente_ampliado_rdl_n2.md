@@ -296,7 +296,7 @@ Descrição: decisões nos conflitos de validação. Na família B, 461 dos 479 
 
 Com um único conflito de validação, a escolha da D não tem base estatística: serve de registro, não de evidência de que o MAPPO decide melhor. A seleção com a D está em `experiments/training/familias_n12x/selection_com_d.json`, separada. A `selection.json`, com B, C e E, não mudou. A campanha do pré-registro 23 recomeçou com a seleção que tem a D (emenda 1).
 
-**A M fica com a RDL-N1.** Ela não foi coletada nesta parte.
+**A M fica com a RDL-N1.** Ela não foi coletada nesta parte; o treino dela veio depois (§16).
 
 **Limites**
 
@@ -324,3 +324,120 @@ Descrição: médias de cinco sementes. A satisfação é "igual" nos quatro deg
 - **Limites:** não compara com a RDL-N1 sozinha. As reversões variam muito entre repetições da mesma semente, e a queda com 12 xApps pede confirmação.
 
 Resultado completo, figuras e dados: `docs/preregistros/23_variacoes_mappo.md` e `reports/avaliacao/rdl_n2_pr23_resultado_20261227.json`, na Fase 1.
+
+## 15. Os indiretos fora do escopo seriam melhor atendidos pelo MAPPO?
+
+Critério escrito em 2026-12-27, antes de qualquer treino ou recompensa calculada. É análise de execuções que já existem; nada é simulado.
+
+**O que são.** Conflitos em que duas xApps pedem, na mesma célula, parâmetros diferentes que mexem no mesmo indicador, e o par não forma nenhuma família. Hoje decide a RDL-N1.
+
+**O que já se sabia.** Só contagens, em 323 execuções no RIC real (pré-registros 18, 19, 22 e 23 da Fase 1, parte do 13 e do 20, e a coleta `N12X`):
+
+| Item | Valor |
+| :-- | --: |
+| Conflitos | 12.915 |
+| Indiretos fora do escopo | 95, em 20 execuções |
+| A RDL-N1 manteve os dois pedidos | 95 de 95 |
+| Um dos pedidos já estava em vigor | 87 de 95 |
+| Treino e validação (execuções separadas) | 68 e 27 |
+
+Descrição: contagem de `testar_indiretos.py --contar`. O S11, o S13 e o G2 ficam fora, porque têm UEs da mesma fatia com demandas diferentes, e o leitor recusa.
+
+**Hipótese.** O MAPPO não atende esses conflitos melhor que a RDL-N1 e tende a virar regra fixa.
+
+**Teste.** Os 95 conflitos entram como uma família provisória, com o ambiente, as 10 sementes (201 a 210), os 800 episódios e a regra de seleção do §13.
+
+| Parte | Confirmada se | Refutada se |
+| :-- | :-- | :-- |
+| não atende melhor | nenhuma semente é elegível, ou a escolhida fica a menos de 0,02 da satisfação da RDL-N1 | a escolhida passa a RDL-N1 em 0,02 ou mais na satisfação |
+| vira regra fixa | pelo menos 8 das 10 sementes repetem uma só ação na validação | menos de 8 |
+
+Descrição: 0,02 é a margem de satisfação do pré-registro 23. Satisfação é a mudança média da célula depois da decisão, nos conflitos de validação.
+
+- **Se a regra fixa for tão boa quanto o MAPPO,** o ganho é da regra, e não do aprendizado.
+- **Recompensa maior com satisfação igual não conta como atender melhor:** a recompensa também premia mandar menos comandos.
+- **Limite:** a rede é o ambiente calibrado, e ninguém segurou um desses pedidos numa execução real. Um resultado positivo pede malha fechada; nenhum resultado liga o MAPPO nesses conflitos.
+
+### Resultado (2026-12-27)
+
+**As duas partes tiveram respostas opostas.** O MAPPO não atende melhor pela margem fixada, mas não vira regra fixa na maioria das sementes.
+
+| Parte | Medido | Resposta |
+| :-- | :-- | :-- |
+| não atende melhor | a escolhida (semente 204) fica 0,017 acima da RDL-N1; a margem é 0,02 | confirmada, por pouco |
+| vira regra fixa | 4 de 10 sementes repetem uma só ação | refutada |
+
+| Quem decide, nos 27 conflitos de validação | Satisfação | Recompensa | Custo |
+| :-- | --: | --: | --: |
+| RDL-N1 (mantém os dois) | 0,044 | 1,1 | 0,056 |
+| Melhor regra fixa (segura sempre o segundo lado) | 0,051 | 2,0 | 0,038 |
+| MAPPO escolhido (semente 204) | 0,062 | 2,8 | 0,038 |
+
+Descrição: satisfação é a mudança média da célula depois da decisão, no ambiente calibrado; custo é a fração de decisões com degradação. As 10 sementes foram elegíveis e ficaram entre 0,007 e 0,017 acima da RDL-N1.
+
+- **O que o MAPPO faz de diferente:** segura um dos pedidos. A escolhida segura o segundo lado em 23 dos 27 conflitos e o primeiro nos outros 4.
+- **Decisão:** nada muda no motor. Esses conflitos continuam com a RDL-N1.
+- **Limites:** os 27 conflitos de validação vêm de só quatro execuções, todas do S6E. São 0,7% dos conflitos, e em 87 dos 95 um dos pedidos já estava em vigor. Mais dados podem levar a diferença para qualquer lado da margem.
+
+Dados: `experiments/training/indiretos_fora_do_escopo/resultado.json`.
+
+## 16. Onde a família M atua (2026-12-27)
+
+**O que é.** Duas xApps mexem na mobilidade ao mesmo tempo: a MRO muda a margem A3, que define quando o usuário troca de célula, e outra xApp manda um usuário trocar de célula agora.
+
+| Item | Família M |
+| :-- | :-- |
+| Pedidos em conflito | `A3_OFFSET` (MRO) contra `HANDOVER` (Load Balancer ou Traffic Steering) |
+| Tipo | indireto, na mesma célula, ou entre células vizinhas |
+| Cenário | S5, com usuários em movimento |
+| Frequência no RIC real | 18 conflitos em 629 execuções: 17 com o Load Balancer e 1 com o Traffic Steering |
+| Situação típica | a margem já está em vigor, e o handover é novo |
+| O que a política escolhe | deixar os dois, segurar a margem ou segurar o handover |
+| Quem decide hoje | a RDL-N1 |
+
+- **O que não é da M:** handover contra teto de PRB é da C; handover contra potência ou estado de célula é da D; ping-pong entre células é da P, decidido pela proteção da Fase 1. Duas margens A3 na mesma célula são da E.
+- **Por que não tinha política:** o treino de novembro não foi selecionado, e as partes 1 a 3 da coleta não trouxeram nenhum conflito da M.
+- **Coleta:** parte 4, S5 no RIC real com o sorteio do §12, concluída em 2026-12-27. O treino segue o critério do §13.
+- **Depois do treino:** uma política escolhida só entra na malha fechada com um pré-registro novo.
+
+### Resultado do treino (2026-12-27)
+
+**O MAPPO não aprendeu a escolher na família M.** As 10 sementes viraram a mesma regra fixa: segurar sempre o handover. No modelo de treino ela é melhor que a RDL-N1. Na rede medida, a vantagem não passa da margem de erro.
+
+![Família M no modelo de treino e na rede medida](assets/familia_m.png)
+
+Descrição: recompensa de manter os dois pedidos e de segurar o handover. As duas escalas são diferentes: à esquerda, a soma de um episódio; à direita, centésimos por conflito.
+
+```mermaid
+flowchart LR
+    M["MRO<br/>margem A3, já em vigor"] --> C{"conflito da<br/>família M"}
+    L["Load Balancer<br/>handover novo"] --> C
+    C -->|"RDL-N1"| D["mantém os dois:<br/>o usuário troca de célula"]
+    C -->|"MAPPO, 9 de 9"| S["segura o handover:<br/>nada muda na rede"]
+```
+
+| Item | Valor |
+| :-- | :-- |
+| Coleta | 13 execuções válidas do S5, 28 conflitos em 10 delas, todos do Load Balancer contra a MRO |
+| Treino e validação | 19 e 9 conflitos, em execuções separadas |
+| Modelo de treino | RDL-N1 −2,2; melhor regra fixa 0,0; MAPPO 0,0 (semente 201) |
+| Sementes que não viraram regra fixa | 0 de 10 |
+
+| Na rede medida, 1 s depois | Manter os dois (10) | Segurar o handover (18) | Diferença | Intervalo de 95% |
+| :-- | --: | --: | --: | :-: |
+| Recompensa | −9,9 | −4,9 | +5,0 | −2,0 a +11,0 |
+| Sem o custo de mandar o comando | −7,9 | −4,9 | +3,0 | −4,0 a +9,0 |
+
+Descrição: centésimos de recompensa por conflito, na célula de origem. A ação foi sorteada em cada conflito, então a comparação é direta. Esta conta foi feita depois do treino e não faz parte do critério.
+
+- **Por que virou regra fixa:** a margem já estava em vigor nos 28 conflitos. Segurar o handover equivale a não fazer nada, e no modelo isso vale zero, sem custo nem risco.
+- **Decisão:** nada muda no motor. A família M continua com a RDL-N1, e a política fica registrada em `experiments/training/familias_n12x/fam_M/`, fora da `selection.json`.
+- **O que faltaria para usar a regra:** um pré-registro novo e malha fechada. Para isso basta a regra fixa; o MAPPO não acrescenta nada aqui.
+
+**Limites**
+
+- São poucos dados: 9 conflitos de validação, de só duas execuções.
+- A medida olha a célula de origem 1 s depois. O efeito na célula de destino e no usuário fica fora.
+- Segurar sempre pode prender o usuário numa célula carregada, e esta conta não mostra isso.
+
+**Dados e código:** execuções no ramo `feat/coleta-n12x-m` da Fase 1 (`e68f8bf`); código da Fase 2 em `66d32d0` e da Fase 1 em `9c759cc`; lista em `dados_manifesto_com_m.json`; conta da rede em `experiments/tecnicas_n2/conferir_familia_m.py`.
