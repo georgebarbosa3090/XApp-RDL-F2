@@ -116,6 +116,7 @@ Na RDL-N2, o conflito volta à RDL-N1 (`CARDLReasoning`) quando:
 - o conflito está fora do escopo de qualquer política carregada (hoje, tudo o que não é disputa direta de teto de PRB);
 - a probabilidade da ação escolhida fica abaixo da confiança mínima (0,5);
 - a inferência passa do orçamento de tempo (20 ms);
+- há mais pedidos do que a política aceita: 3 na família A e, em regra, 2 nas outras (§6.1);
 - o MAPPO escolhe uma posição sem candidata. No modelo em uso, o no-op é proibido no motor; nos checkpoints `motor-v2`, ele mantém o teto em vigor ([docs/05](05_treino_mappo_calibrado.md) §7);
 - a política A1 20002 desliga o MARL.
 
@@ -264,6 +265,113 @@ A seleção entre as sementes treinadas e os resultados estão em [docs/05](05_t
 Conflitos implícitos, conflitos com a xApp Rogue e eventos agendados do cenário (`fault_injector`) não pertencem a nenhuma família e ficam com a Fase 1. Detalhes em [docs/07](07_ambiente_ampliado_rdl_n2.md).
 
 As políticas de B, C, D e E só são usadas com `CARDL_FAMILIES_SELECTION`. Sem ela, só a família A tem política, e a RDL-N2 devolve quase todos os outros conflitos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/06](06_rdl_hierarquica_malha_fechada.md) §5).
+
+### 6.1 Quantos pedidos o MAPPO aceita num conflito
+
+Registrado em 2026-12-28. "Pedido" é uma ação candidata: o que uma xApp propõe para um alvo.
+
+| Família | Pedidos que a política aceita | Acima disso |
+| :-: | :-- | :-- |
+| A | até 3 (`SLOTS`) | decide a RDL-N1 |
+| B, C, D, E e M | até 2 (`max_candidates`) | decide a RDL-N1, salvo se os pedidos formarem só dois lados |
+
+Descrição: um lado reúne os pedidos da mesma xApp para o mesmo parâmetro, como a CCO contra vários handovers do Traffic Steering ([docs/07](07_ambiente_ampliado_rdl_n2.md) §10.2). Na família A dos checkpoints `motor-v2` e `celula-v3` e das regras fixas, o valor em vigor não conta como pedido.
+
+**De onde vem o limite.** Ele vem de como o modelo foi montado, e não do tempo de resposta:
+
+1. **Entrada e saída fixas.** Na família A, a rede selecionada (`bbbef58d…`) recebe 19 números: 7 sobre a fatia e 4 para cada um dos 3 pedidos. Ela devolve 4 notas: uma por pedido e uma para manter o valor atual. Não há onde colocar um quarto pedido.
+2. **Treino com poucas xApps.** Eram RANSlicer, EnergySaver e, em 10 % das janelas, a Rogue, sempre barrada pelo Safety Guard. A rede selecionada, portanto, só aprendeu a escolher entre dois pedidos válidos. O retreino do [docs/05](05_treino_mappo_calibrado.md) §7 já usa um terceiro pedido legítimo, mas não foi posto em uso.
+3. **Combinações que dobram.** Nas outras famílias, a rede escolhe que pedidos manter. Com 2 são 4 combinações; com 3, 8; com 10, 1.024.
+
+**Por que a RDL-N1 assume.** Cortar a lista descartaria pedidos sem avaliar. A RDL-N1 compara qualquer quantidade, e o motivo fica no registro (`fallback_reason`).
+
+**Quanto isso pesa.** Contagem nas 20 execuções de referência do [pré-registro 23](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/main/docs/preregistros/23_variacoes_mappo.md), no RIC real:
+
+| xApps | 6 | 8 | 10 | 12 | Total |
+| :-- | --: | --: | --: | --: | --: |
+| Decisões | 689 | 679 | 623 | 1.344 | 3.335 |
+| Devolvidas por excesso de pedidos | 94 | 37 | 34 | 48 | 213 |
+| Proporção | 13,6 % | 5,4 % | 5,5 % | 3,6 % | 6,4 % |
+
+Descrição: conta decisões, e não conflitos diferentes. Refeita por [`contar_excesso_pedidos.py`](../experiments/closed_loop/contar_excesso_pedidos.py) ([JSON](../experiments/closed_loop/excesso_pedidos_pr23.json)).
+
+- **Todas tinham exatamente 3 pedidos.** São 203 da família B, sempre uma cota de PRB contra duas potências, e 10 da E, com três potências. A família A nunca passou do limite.
+- **O peso não cresceu de 6 a 12 xApps.** Com mais xApps, ele só cresceria se mais delas disputassem na mesma janela, o que não foi medido.
+
+#### Três formas de remover o limite
+
+| | Caminho | Novo treino? | Efeito |
+| :-: | :-- | :-: | :-- |
+| 1 | a RDL-N1 separa os melhores pedidos, e o MAPPO decide entre eles | não | simples, mas a RDL-N1 pode tirar o melhor pedido antes |
+| 2 | mais posições na rede | sim | só empurra o limite; nas famílias B a M, as combinações continuam dobrando |
+| 3 | uma rede que dá nota a cada pedido, com os mesmos pesos | sim | aceita qualquer quantidade, sem depender da ordem de chegada |
+
+#### A terceira forma em detalhe
+
+> Proposta. Nada disto está implementado, treinado ou medido.
+
+**A ideia.** A rede atual é como um formulário com três linhas: o quarto pedido não cabe, e cada linha é lida de um jeito. A proposta troca o formulário por um avaliador. Ele lê um pedido por vez, sempre com o mesmo critério, e dá uma nota. Com 3 ou 30 pedidos, o avaliador é o mesmo; só trabalha mais vezes.
+
+```mermaid
+flowchart LR
+    P["Pedidos do conflito<br/>1, 2, …, n"] --> L["1. Leitura<br/>a mesma rede para cada pedido"]
+    K["KPM da célula e<br/>valores em vigor"] --> L
+    L --> R["2. Resumo do grupo<br/>média e máximo"]
+    L --> N["3. Nota de cada pedido<br/>a mesma rede para todos"]
+    R --> N
+    R --> M["Nota de manter<br/>o valor em vigor"]
+    N --> E["4. Escolha em cada alvo<br/>a maior nota admissível"]
+    M --> E
+    G["Safety Guard<br/>barra pedidos inseguros"] --> E
+```
+
+**Descrição:** as etapas 1 e 3 usam os mesmos pesos para todos os pedidos. O número de pedidos muda quantas vezes elas rodam, e não o tamanho da rede.
+
+1. **Leitura.** Cada pedido $x_i$ (parâmetro, valor, prioridade, diferença para o valor em vigor) é lido junto com a situação da célula $g$: $h_i = \phi(x_i, g)$.
+2. **Resumo do grupo.** A média e o máximo das leituras formam $m$. É assim que um pedido "sabe" contra quem disputa. Média e máximo não mudam com a ordem.
+3. **Nota.** Cada pedido recebe $s_i = \psi(h_i, m, g)$. Manter o valor em vigor também recebe uma nota, $s_0 = \psi_0(m, g)$.
+4. **Escolha.** Os pedidos barrados pelo Safety Guard saem. Em cada alvo (célula e parâmetro), as notas viram probabilidades (softmax) e vence a maior.
+
+**Exemplo.** É o caso mais comum acima: ISAC Radar pede cota de PRB; Beamformer e CCO pedem potência, na mesma célula. As notas são inventadas, só para mostrar a conta.
+
+| Alvo | Opção | Nota | Probabilidade | Resultado |
+| :-- | :-- | --: | --: | :-- |
+| Potência | Beamformer | 1,9 | 72 % | vence |
+| Potência | CCO | 0,6 | 20 % | |
+| Potência | manter | −0,3 | 8 % | |
+| Cota de PRB | ISAC Radar | 0,2 | 33 % | |
+| Cota de PRB | manter | 0,9 | 67 % | vence |
+
+- **Hoje:** são 3 pedidos na família B, e o caso volta à RDL-N1.
+- **Com um quarto pedido**, por exemplo de potência do EnergySaver: entra mais uma linha na tabela. A rede é a mesma, e todas as notas são refeitas, porque o resumo do grupo mudou.
+- **Em outra ordem de chegada:** a tabela é a mesma.
+
+**O que ela resolve:**
+
+| Problema de hoje | Por que deixa de existir |
+| :-- | :-- |
+| limite de 2 ou 3 pedidos | a rede roda uma vez por pedido |
+| combinações que dobram | cada alvo escolhe uma opção: 10 pedidos dão 10 notas, mais a de manter em cada alvo, e não 1.024 combinações |
+| escolha pela posição, e não pelo conteúdo ([docs/05](05_treino_mappo_calibrado.md) §6) | não existe posição na entrada |
+
+**O que ela não resolve:**
+
+- **Não decide melhor só por isso.** Ela aceita mais pedidos; acertar depende dos dados de treino.
+- **Quantidades nunca vistas continuam incertas.** Treinada com até 10 pedidos, ela roda com 30, mas o acerto precisa ser medido.
+- **A confiança se divide.** Com muitas opções, a maior probabilidade pode cair abaixo de 0,5 mesmo quando a escolha é clara, e o caso voltaria à RDL-N1. O limiar teria de ser refeito, com a calibração do [docs/05](05_treino_mappo_calibrado.md) §10.2.
+- **O resumo perde detalhe.** Média e máximo não guardam a relação entre dois pedidos específicos. Se isso pesar, o passo seguinte é a atenção entre pedidos, mais cara.
+
+**O que seria preciso fazer:**
+
+1. **Ambiente:** gerar de 2 a 10 pedidos legítimos por conflito, com valores, prioridades e ordem sorteados.
+2. **Rede e treino:** trocar o ator e a entrada do crítico. O PPO, o custo e a máscara de segurança continuam.
+3. **Dados:** as 213 decisões acima foram da RDL-N1 e não mostram o que a outra escolha daria. Falta uma coleta com exploração em conflitos de 3 ou mais pedidos.
+4. **Testes antes do RIC real:** a mesma escolha em todas as ordens; empate ou ganho contra o modelo atual com 2 e 3 pedidos; acerto com mais pedidos do que no treino; e comparação com a regra com medidas.
+5. **RIC real:** pré-registro próprio.
+
+A base é a de *Deep Sets* ([Zaheer et al., 2017](https://arxiv.org/abs/1703.06114)): funções sobre conjuntos, que não dependem da ordem nem do tamanho.
+
+**Prioridade: baixa por enquanto.** O treino do MAPPO não melhorou a satisfação no pré-registro 23, e falta comparar a RDL hierárquica com a RDL-N1 sozinha nas mesmas condições. Se a N2 não vencer a N1 onde já decide, aceitar mais pedidos não traz ganho.
 
 ## 7. Interfaces O-RAN
 

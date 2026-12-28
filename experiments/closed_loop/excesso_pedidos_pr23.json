@@ -1,0 +1,44 @@
+{
+ "total": {
+  "execucoes": 20,
+  "resolucoes": 3335,
+  "devolvidas_por_excesso": 213
+ },
+ "por_cenario": {
+  "S6Ex06": {
+   "execucoes": 5,
+   "resolucoes": 689,
+   "devolvidas_por_excesso": 94
+  },
+  "S6Ex08": {
+   "execucoes": 5,
+   "resolucoes": 679,
+   "devolvidas_por_excesso": 37
+  },
+  "S6Ex10": {
+   "execucoes": 5,
+   "resolucoes": 623,
+   "devolvidas_por_excesso": 34
+  },
+  "S6Ex12": {
+   "execucoes": 5,
+   "resolucoes": 1344,
+   "devolvidas_por_excesso": 48
+  }
+ },
+ "por_familia": {
+  "B": 203,
+  "E": 10
+ },
+ "por_numero_de_pedidos": {
+  "3": 213
+ },
+ "por_xapps": {
+  "beamformer TX_POWER × cco TX_POWER × isac_radar PRB_QUOTA": 103,
+  "beamformer TX_POWER × energysaver_greenran TX_POWER × isac_radar PRB_QUOTA": 75,
+  "beamformer TX_POWER × cco TX_POWER × ranslicer_greenran PRB_QUOTA": 20,
+  "beamformer TX_POWER × cco TX_POWER × energysaver_greenran TX_POWER": 10,
+  "cco TX_POWER × energysaver_greenran TX_POWER × isac_radar PRB_QUOTA": 3,
+  "beamformer TX_POWER × cco TX_POWER × qslice PRB_QUOTA": 2
+ }
+}
