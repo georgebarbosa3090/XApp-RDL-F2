@@ -179,7 +179,7 @@ O que já foi medido na família A, em 1.000 episódios inéditos do ambiente ca
 3. **MAPPO:** continua defensável na família A e como ponto de comparação. Nas outras famílias, chamá-lo de multiagente não descreve o que ele faz ali.
 4. **HAPPO, HASAC e MAT:** não compensam agora. Os ganhos relatados são com muitos agentes, agentes diferentes ou milhões de passos.
 5. **Regra com medidas:** toda técnica nova tem de vencê-la, e não só o MAPPO.
-6. **XGBoost:** é candidato para as famílias B a E e M, com um teste à parte. O risco é o pouco dado.
+6. **XGBoost:** testado nas famílias B e E (§8.1). Não superou a árvore na B; na E superou, mas o ganho depende de três sementes.
 7. **GNN:** passa a valer a pena quando houver interferência entre células ou muitas células. **CNN:** não combina com o dado que temos.
 8. **Destilação:** próxima etapa natural da Fase 2. **Aprendizado federado:** Fase 3, quando houver vários RICs (§7).
 
@@ -238,8 +238,26 @@ Descrição: ganho por conflito, medido na rede 1 s depois da decisão, em 466 c
 - **Árvore e LinUCB contra o MAPPO:** sem diferença detectada nas duas famílias. A árvore ficou na frente nas duas, dentro da margem.
 - **Árvore contra a melhor ação fixa:** melhor nas duas famílias; na E, no limite. O MAPPO não superou a melhor ação fixa em nenhuma.
 - **Contra a RDL-N1:** na B, MAPPO, árvore e LinUCB são melhores. Na E, nenhuma é.
-- **Consequência:** nenhuma técnica vai para a malha fechada. O XGBoost e a GNN não entraram; exigem critério próprio.
+- **Consequência:** nenhuma técnica vai para a malha fechada. O XGBoost foi testado depois (§8.1). A GNN não entrou; exige critério próprio.
 - **Relato:** várias sementes e intervalo por reamostragem, como recomendam [32] e [33].
+
+### 8.1 XGBoost contra a árvore curta
+
+**Na família E, o XGBoost superou a árvore pelo critério, mas o ganho ainda precisa de confirmação. Na B, não houve diferença detectada.** Teste feito em 2026-12-31, nas mesmas 43 execuções, com o [critério publicado antes do treino](../experiments/tecnicas_n2/criterio_xgboost.md) (commit `5dd61ed`). Detalhes no [resultado](https://github.com/georgebarbosa3090/XApp-RDL-F2/blob/dados-brutos/experiments/tecnicas_n2/resultado_xgboost.md).
+
+| XGBoost contra | Família B | Família E |
+| :-- | :-- | :-- |
+| Árvore (principal, 97,5%) | sem diferença detectada: −0,7 (−4,1 a 2,0) | **melhor:** +1,8 (0,4 a 3,6) |
+| Melhor ação fixa (95%) | sem diferença detectada: +3,9 (−0,1 a 7,7) | **melhor:** +3,7 (1,3 a 6,7) |
+| LinUCB (95%) | sem diferença detectada: +3,1 (−2,0 a 7,8) | **melhor:** +2,8 (1,5 a 4,2) |
+| RDL-N1 (95%) | **melhor:** +8,1 (3,2 a 12,2) | **melhor:** +3,4 (0,2 a 7,3) |
+
+Descrição: diferença em centésimos de recompensa por conflito, com intervalo por reamostragem de execuções. As três últimas linhas não têm correção para várias comparações.
+
+- **O ganho na E depende de poucas sementes.** Três delas têm 469 dos 478 conflitos. Reamostrando sementes em vez de execuções, o intervalo vai de −0,6 a 8,3 e passa por zero. Essa conferência foi feita depois, fora do critério.
+- **Uso:** na B fica a árvore, que se pode ler. Na E, a escolha espera dados com mais sementes.
+- **Tempo de uma decisão:** 3,5 ms na mediana e 18,2 ms no máximo, medido fora do RIC. O prazo da RDL-N2 é de 20 ms.
+- **MAPPO:** sem comparação com intervalo, porque as políticas de cada parte não foram guardadas.
 
 ## 9. Limites deste levantamento
 
