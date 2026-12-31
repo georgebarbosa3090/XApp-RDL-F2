@@ -259,6 +259,22 @@ Descrição: diferença em centésimos de recompensa por conflito, com intervalo
 - **Tempo de uma decisão:** 3,5 ms na mediana e 18,2 ms no máximo, medido fora do RIC. O prazo da RDL-N2 é de 20 ms.
 - **MAPPO:** sem comparação com intervalo, porque as políticas de cada parte não foram guardadas.
 
+### 8.2 Quantas sementes para confirmar
+
+**Recomendação: 30 sementes novas, uma por execução, com 6 a 12 xApps.** As mesmas execuções servem para todas as técnicas, porque a comparação usa as decisões gravadas. As técnicas treinam nas 43 execuções atuais e são testadas só nas novas.
+
+| Comparação | B: sementes para ganho de 2 | B: menor ganho com 30 | E: sementes para ganho de 2 | E: menor ganho com 30 |
+| :-- | --: | --: | --: | --: |
+| XGBoost × árvore | 78 | 3,2 | 12 | 1,2 |
+| XGBoost × melhor ação fixa | 121 | 4,0 | 47 | 2,5 |
+| Árvore × melhor ação fixa | 23 | 1,7 | 24 | 1,8 |
+| Árvore × RDL-N1 | 95 | 3,6 | 38 | 2,2 |
+
+Descrição: ganhos em centésimos de recompensa por conflito, com 95% de confiança e 80% de chance de detectar. Calculado com [`sementes_necessarias.py`](../experiments/tecnicas_n2/sementes_necessarias.py). A variação vem de 11 execuções e só três sementes, então os números são aproximados.
+
+- **Com 30:** dá para confirmar o ganho do XGBoost sobre a árvore na E (medido: 1,8) e o da árvore sobre a RDL-N1 na B (medido: 8,7).
+- **Não compensa:** separar o XGBoost da árvore na B. A diferença medida foi de 0,7, e a árvore se pode ler.
+
 ## 9. Limites deste levantamento
 
 - Não é revisão sistemática, e pode haver artigo recente que a busca não trouxe.
