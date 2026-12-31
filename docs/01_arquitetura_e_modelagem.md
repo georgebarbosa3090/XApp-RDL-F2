@@ -293,7 +293,7 @@ Descrição: um lado reúne os pedidos da mesma xApp para o mesmo parâmetro, co
 | Devolvidas por excesso de pedidos | 94 | 37 | 34 | 48 | 213 |
 | Proporção | 13,6 % | 5,4 % | 5,5 % | 3,6 % | 6,4 % |
 
-Descrição: conta decisões, e não conflitos diferentes. Refeita por [`contar_excesso_pedidos.py`](../experiments/closed_loop/contar_excesso_pedidos.py) ([JSON](../experiments/closed_loop/excesso_pedidos_pr23.json)).
+Descrição: conta decisões, e não conflitos diferentes. Refeita por [`contar_excesso_pedidos.py`](../experiments/closed_loop/contar_excesso_pedidos.py) ([JSON](https://github.com/georgebarbosa3090/XApp-RDL-F2/blob/dados-brutos/experiments/closed_loop/excesso_pedidos_pr23.json)).
 
 - **Todas tinham exatamente 3 pedidos.** São 203 da família B, sempre uma cota de PRB contra duas potências, e 10 da E, com três potências. A família A nunca passou do limite.
 - **O peso não cresceu de 6 a 12 xApps.** Com mais xApps, ele só cresceria se mais delas disputassem na mesma janela, o que não foi medido.

@@ -2,7 +2,7 @@ name: CI - RDL-N2 (Fase 2)
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "chore/**" ]
   pull_request:
     branches: [ "main" ]
 

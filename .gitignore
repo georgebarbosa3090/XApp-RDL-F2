@@ -155,3 +155,8 @@ scripts/run_full_campaign_s0_s8.*
 scripts/run_3_consecutive_simulations.*
 scripts/evaluate_and_improve_algorithms.*
 scripts/validate_ml_provenance.*
+
+# Resultados de treino e de análise: só no ramo dados-brutos (experiments/README.md); modelo novo em uso entra com git add -f
+/experiments/training*/
+/experiments/**/*.json
+/experiments/**/*.csv

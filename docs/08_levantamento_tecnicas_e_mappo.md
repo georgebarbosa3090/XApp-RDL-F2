@@ -229,7 +229,7 @@ Descrição: árvore ajustada em 362 conflitos e conferida em outros 139, de exe
 
 ## 8. Teste nas famílias B e E
 
-**Nenhuma técnica superou o MAPPO além da margem de erro.** Teste feito em 2026-12-27, com o [critério publicado antes do treino](../experiments/tecnicas_n2/criterio.md). Detalhes no [resultado](../experiments/tecnicas_n2/resultado.md).
+**Nenhuma técnica superou o MAPPO além da margem de erro.** Teste feito em 2026-12-27, com o [critério publicado antes do treino](../experiments/tecnicas_n2/criterio.md). Detalhes no [resultado](https://github.com/georgebarbosa3090/XApp-RDL-F2/blob/dados-brutos/experiments/tecnicas_n2/resultado.md).
 
 ![Ganho de cada técnica sobre a RDL-N1](assets/tecnicas_n2.png)
 
