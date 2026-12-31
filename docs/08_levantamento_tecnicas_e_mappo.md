@@ -257,7 +257,9 @@ Descrição: diferença em centésimos de recompensa por conflito, com intervalo
 - **O ganho na E depende de poucas sementes.** Três delas têm 469 dos 478 conflitos. Reamostrando sementes em vez de execuções, o intervalo vai de −0,6 a 8,3 e passa por zero. Essa conferência foi feita depois, fora do critério.
 - **Uso:** na B fica a árvore, que se pode ler. Na E, a escolha espera dados com mais sementes.
 - **Tempo de uma decisão:** 3,5 ms na mediana e 18,2 ms no máximo, medido fora do RIC. O prazo da RDL-N2 é de 20 ms.
-- **MAPPO:** sem comparação com intervalo, porque as políticas de cada parte não foram guardadas.
+- **Contra o MAPPO:** sem diferença detectada, +1,4 (−3,2 a 5,7) na B e +3,1 (−0,6 a 7,6) na E. Comparação feita depois, fora do critério.
+- **De onde vem o ganho do MAPPO na B:** dos 6,7 centésimos sobre a RDL-N1, 4,4 vêm de decisões com o mesmo efeito na rede e 1,3 de mandar menos comandos. Onde a rede muda de outro jeito, o ganho é 0,9 (−1,2 a 3,7), sem diferença detectada.
+- **Respostas guardadas:** a resposta das seis técnicas em cada conflito e os 60 modelos do MAPPO estão no [ramo de dados](https://github.com/georgebarbosa3090/XApp-RDL-F2/blob/dados-brutos/experiments/tecnicas_n2/respostas/LEIAME.md). O MAPPO foi treinado de novo e repetiu os valores publicados.
 
 ### 8.2 Quantas sementes para confirmar
 
