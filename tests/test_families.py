@@ -37,10 +37,11 @@ def test_classify_params(kind, params, family):
     assert classify_params(kind, params) == family
 
 
-@pytest.mark.parametrize("other", ["TX_POWER", "PRB_QUOTA", "SCHEDULER_WEIGHT", "BEAM_COLUMNS"])
-def test_beam_conflicts_stay_with_n1(other):
-    """A Beamformer passou a pedir a largura do feixe (docs/07 §17): sem política treinada, decide a RDL-N1."""
-    assert classify_params("DIRECT" if other == "BEAM_COLUMNS" else "INDIRECT", ["BEAM_COLUMNS", other]) is None
+@pytest.mark.parametrize("beam", ["BEAM_COLUMNS", "BEAM_INDEX"])
+@pytest.mark.parametrize("other", ["TX_POWER", "PRB_QUOTA", "SCHEDULER_WEIGHT", "HANDOVER", "CELL_STATE", None])
+def test_beam_conflicts_stay_with_n1(beam, other):
+    """A Beamformer passou a pedir a largura ou o feixe de um UE (docs/07 §17): sem política treinada, decide a N1."""
+    assert classify_params("INDIRECT" if other else "DIRECT", [beam, other or beam]) is None
 
 
 def test_registry_rejects_a_and_p_and_respects_a1():
