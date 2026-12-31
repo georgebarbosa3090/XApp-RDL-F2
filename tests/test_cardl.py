@@ -148,13 +148,13 @@ def test_cardl_xapp_registers_model_policy_and_keeps_phase1_policies(checkpoint,
 def test_model_selection_rule_excludes_unsafe_seed():
     from cardl.marl.select import select
     repo = Path(__file__).resolve().parents[1]
-    result = select(repo / "experiments" / "training", [101, 103, 999])
+    result = select(repo / "tests/dados/treino_mappo", [101, 103, 999])
     by_seed = {c["seed"]: c for c in result["candidates"]}
     assert by_seed[999]["eligible"] is False and by_seed[999]["reason"] == "checkpoint ausente"
     assert by_seed[103]["eligible"] is False                       # semente que não converge
     assert by_seed[103]["validation"]["critical_sla_violation_rate"] > result["cost_limit"]
     assert result["selected"]["seed"] == 101 and len(result["selected"]["sha256"]) == 64
-    none = select(repo / "experiments" / "training", [103])
+    none = select(repo / "tests/dados/treino_mappo", [103])
     assert none["selected"] is None                                # sem elegível: só RDL-N1
 
 
