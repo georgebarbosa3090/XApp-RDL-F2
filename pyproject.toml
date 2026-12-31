@@ -21,6 +21,8 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8.0.0", "pytest-cov>=4.1.0"]
+# teste do XGBoost sobre as decisões registradas (experiments/tecnicas_n2)
+tecnicas = ["xgboost>=2.0.0"]
 
 [tool.setuptools]
 packages = ["cardl", "cardl.marl"]

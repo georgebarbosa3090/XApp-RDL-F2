@@ -35,7 +35,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip setuptools wheel
         pip install torch --index-url https://download.pytorch.org/whl/cpu
-        pip install -e ".[test]"
+        pip install -e ".[test,tecnicas]"
     # O pacote da Fase 1 traz só src/. As xApps da Fase 1 usadas nos testes (test_env_celula.py) importam o
     # transporte RMR de reference-xapps/common, que fica fora dele: vem do mesmo commit fixado no pyproject.toml.
     - name: Transporte RMR das xApps da Fase 1 (reference-xapps/common)
