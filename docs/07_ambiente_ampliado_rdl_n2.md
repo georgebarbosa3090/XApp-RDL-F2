@@ -452,7 +452,7 @@ Descrição: centésimos de recompensa por conflito, na célula de origem. A aç
 | Cenário | S6 e S6E, com antena de um elemento (sem feixe) | S6F e S6G, com antena de 4 por 8 elementos |
 | Conflito com a CCO | direto, na potência (família E) | indireto, pela SINR |
 | Conflito com o Load Balancer | nenhum do mesmo UE | no S6G, indireto: feixe e handover do mesmo UE |
-| Situação | usada em todas as coletas até aqui | o simulador compila e roda com ela; falta validar no RIC real |
+| Situação | usada em todas as coletas até aqui | validada no RIC real em 2026-12-31, uma execução por cenário |
 
 **Quanto dos dados da RDL-N2 depende da Beamformer antiga** (conflitos sorteados da N12X, 43 execuções):
 
@@ -465,5 +465,6 @@ Descrição: centésimos de recompensa por conflito, na célula de origem. A aç
 - **Os resultados já obtidos continuam válidos** para a disputa de potência entre duas xApps. Não valem para uma disputa de feixe, e o texto dos artigos precisa dizer isso.
 - **Com a Beamformer nova, a família E quase não tem conflito.** Sobra a CCO contra a EnergySaver, com 11 dos 478.
 - **`BEAM_COLUMNS` e `BEAM_INDEX` não pertencem a nenhuma família por enquanto.** O conflito volta à RDL-N1, porque nenhuma política foi treinada com eles. O teste `test_beam_conflicts_stay_with_n1` garante isso.
-- **Para a RDL-N2 decidir conflitos de feixe:** validar o S6F e o S6G no RIC real, coletar com a N12X, incluir o parâmetro na observação e treinar de novo. Isso muda o tamanho da observação, e as políticas atuais não servem.
+- **A Beamformer antiga lia a falta de medida de SINR como sinal ruim** (achado 126 da Fase 1). No S6 da Fase 1, 30 % dos aumentos de potência que ela pediu vieram disso, todos no primeiro segundo. Os conflitos sorteados da N12X acima ainda não foram conferidos.
+- **Para a RDL-N2 decidir conflitos de feixe:** coletar no S6F e no S6G com a N12X, incluir o parâmetro na observação e treinar de novo. Isso muda o tamanho da observação, e as políticas atuais não servem.
 - **Pré-registro 33 da Fase 1:** usa commits anteriores à mudança e não é afetado.
