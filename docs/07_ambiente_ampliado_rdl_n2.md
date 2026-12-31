@@ -441,3 +441,28 @@ Descrição: centésimos de recompensa por conflito, na célula de origem. A aç
 - Segurar sempre pode prender o usuário numa célula carregada, e esta conta não mostra isso.
 
 **Dados e código:** execuções no ramo `feat/coleta-n12x-m` da Fase 1 (`e68f8bf`); código da Fase 2 em `66d32d0` e da Fase 1 em `9c759cc`; lista em `dados_manifesto_com_m.json`; conta da rede em `experiments/tecnicas_n2/conferir_familia_m.py`.
+
+## 17. A Beamformer passou a ajustar o feixe (2026-12-31)
+
+**O que mudou na Fase 1** (ramo `feat/beamformer-feixes`, achado 124):
+
+| Item | Antes | Agora |
+| :-- | :-- | :-- |
+| O que a Beamformer pede | potência (`TX_POWER`) | colunas de antena ligadas (`BEAM_COLUMNS`), que definem a largura do feixe |
+| Cenário | S6 e S6E, com antena de um elemento (sem feixe) | S6F, com antena de 4 por 8 elementos |
+| Conflito com a CCO | direto, na potência (família E) | indireto, pela SINR |
+| Situação | usada em todas as coletas até aqui | escrita e testada no código; falta validar no RIC real |
+
+**Quanto dos dados da RDL-N2 depende da Beamformer antiga** (conflitos sorteados da N12X, 43 execuções):
+
+| Família | Conflitos | Com a Beamformer antiga |
+| :-: | --: | --: |
+| B | 466 | 203 (44 %) |
+| E | 478 | 467 (98 %) |
+
+**Consequências:**
+- **Os resultados já obtidos continuam válidos** para a disputa de potência entre duas xApps. Não valem para uma disputa de feixe, e o texto dos artigos precisa dizer isso.
+- **Com a Beamformer nova, a família E quase não tem conflito.** Sobra a CCO contra a EnergySaver, com 11 dos 478.
+- **`BEAM_COLUMNS` não pertence a nenhuma família por enquanto.** O conflito volta à RDL-N1, porque nenhuma política foi treinada com ele. O teste `test_beam_conflicts_stay_with_n1` garante isso.
+- **Para a RDL-N2 decidir conflitos de feixe:** validar o S6F no RIC real, coletar com a N12X, incluir o parâmetro na observação e treinar de novo. Isso muda o tamanho da observação, e as políticas atuais não servem.
+- **Pré-registro 33 da Fase 1:** usa commits anteriores à mudança e não é afetado.

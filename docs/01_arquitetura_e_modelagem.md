@@ -266,6 +266,8 @@ Conflitos implícitos, conflitos com a xApp Rogue e eventos agendados do cenári
 
 As políticas de B, C, D e E só são usadas com `CARDL_FAMILIES_SELECTION`. Sem ela, só a família A tem política, e a RDL-N2 devolve quase todos os outros conflitos à RDL-N1. Na primeira rodada do S5 com UEs em movimento, o braço N12 ficou idêntico ao B3, ação por ação ([docs/06](06_rdl_hierarquica_malha_fechada.md) §5).
 
+> **IMPORTANTE (2026-12-31): a Beamformer mudou na Fase 1.** Ela só ajustava a potência; agora ajusta a largura do feixe (`BEAM_COLUMNS`), no cenário novo S6F ([docs/08 da Fase 1, §4.4](https://github.com/georgebarbosa3090/XApp-RDL-F1/blob/feat/beamformer-feixes/docs/08_malha_fechada.md#44-xapps-próprias), achado 124). A mudança está no ramo `feat/beamformer-feixes` da Fase 1 e ainda não foi validada no RIC real. O efeito na RDL-N2 está no [docs/07](07_ambiente_ampliado_rdl_n2.md) §17.
+
 ### 6.1 Quantos pedidos o MAPPO aceita num conflito
 
 Registrado em 2026-12-28. "Pedido" é uma ação candidata: o que uma xApp propõe para um alvo.
