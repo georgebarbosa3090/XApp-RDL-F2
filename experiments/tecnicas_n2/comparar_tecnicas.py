@@ -35,6 +35,8 @@ class Caso:
     prob: float
     recompensa: float
     custo: float
+    t: float = 0.0
+    pedidos: tuple = ()          # propostas do conflito, como registradas
 
     @property
     def obs(self):
@@ -83,7 +85,8 @@ def casos(transicoes: Sequence[Dict], familia: str) -> List[Caso]:
                                    run_id=rec["run_id"], current=atuais)
             m = None if ctx is None else medir(rec, ctx, int(r["family_action"]))
             if m is not None and ctx.n1_choice >= 0:
-                out.append(Caso(ctx, rec["run_id"], int(r["family_action"]), float(r["propensity"]), *m))
+                out.append(Caso(ctx, rec["run_id"], int(r["family_action"]), float(r["propensity"]), *m,
+                                float(rec["t"]), tuple(inv)))
     return out
 
 
