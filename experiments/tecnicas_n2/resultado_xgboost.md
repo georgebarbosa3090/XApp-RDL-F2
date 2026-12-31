@@ -30,7 +30,7 @@ Descrição: intervalo de 95%, sem correção para várias comparações.
 - **A diferença na E vem de 66 decisões** em que as duas técnicas discordam.
 - **O tamanho do modelo mudou entre as partes,** de 25 a 200 árvores na B. É sinal de pouco dado.
 - **A minha previsão errou na E.** Eu esperava nenhuma diferença detectada nas duas famílias.
-- **MAPPO:** o valor publicado é −0,4 na B, contra 1,0 do XGBoost. Não há intervalo entre os dois, porque as políticas de cada parte não foram guardadas.
+- **MAPPO:** sem diferença detectada contra o XGBoost: +1,4 (−3,2 a 5,7) na B e +3,1 (−0,6 a 7,6) na E. Comparação feita depois, fora do critério, com as [respostas por conflito](respostas/LEIAME.md).
 
 ## Tempo de uma decisão
 
