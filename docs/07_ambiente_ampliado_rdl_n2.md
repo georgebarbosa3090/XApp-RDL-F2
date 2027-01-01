@@ -467,4 +467,5 @@ Descrição: centésimos de recompensa por conflito, na célula de origem. A aç
 - **`BEAM_COLUMNS` e `BEAM_INDEX` não pertencem a nenhuma família por enquanto.** O conflito volta à RDL-N1, porque nenhuma política foi treinada com eles. O teste `test_beam_conflicts_stay_with_n1` garante isso.
 - **A Beamformer antiga lia a falta de medida de SINR como sinal ruim** (achado 126 da Fase 1). No S6 da Fase 1, 30 % dos aumentos de potência que ela pediu vieram disso, todos no primeiro segundo. Os conflitos sorteados da N12X acima ainda não foram conferidos.
 - **Para a RDL-N2 decidir conflitos de feixe:** coletar no S6F e no S6G com a N12X, incluir o parâmetro na observação e treinar de novo. Isso muda o tamanho da observação, e as políticas atuais não servem.
+- **Antes de coletar no S6F ou no S6G, corrigir o canal** (achado 128 da Fase 1, 2027-01-01). Nos dois cenários, o canal não acompanha o UE que anda. No pré-registro 35, trocar o feixe piorou o SINR em 4,6 dB por causa disso. Uma política treinada com esses dados aprenderia a não trocar o feixe.
 - **Pré-registro 33 da Fase 1:** usa commits anteriores à mudança e não é afetado.
